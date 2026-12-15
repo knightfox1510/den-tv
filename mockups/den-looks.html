@@ -1565,8 +1565,7 @@ ground shadow, no text. Portrait 9:16, high resolution.</pre>
   HERO_ORDER.push('harry', 'hermione', 'dumbledore');
 
   /* ===================== REACTOR: four high-tech scenes for the reactor looks, drawn in code ===================== */
-  // A dark room of light: a glow where the clock sits, a grid floor running to a lit horizon, a faint ring of
-  // instruments in the sky and a few stars. The animated reactor itself is the clock (style "reactor").
+  // A dark room of light: a glow where the clock sits, a grid floor running to a lit horizon and a few stars. The animated reactor itself is the clock (style "reactor").
   const REACTOR_PAL = {
     core: { bg: [[0, '#01060d'], [.55, '#031524'], [1, '#010409']], a: '0,200,255', b: '120,90,255', ring: 'circle' },
     ember: { bg: [[0, '#0a0201'], [.55, '#1e0703'], [1, '#060100']], a: '255,90,40', b: '255,190,70', ring: 'tri' },
@@ -1587,19 +1586,6 @@ ground shadow, no text. Portrait 9:16, high resolution.</pre>
     g.strokeStyle = A(.75 * soft); g.lineWidth = 2; g.beginPath(); g.moveTo(0, hz); g.lineTo(W, hz); g.stroke();
     for (let i = 1; i < 14; i++) { const t = i / 14, y = hz + (H - hz) * t * t; g.strokeStyle = A((.12 + t * .3) * soft); g.lineWidth = 1 + t * 1.5; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     for (let i = -16; i <= 16; i++) { g.strokeStyle = A(.16 * soft); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx + i * 22, hz); g.lineTo(cx + i * 260, H); g.stroke(); }
-    // The instruments ring in the sky (right), in the look's shape.
-    const rx = 1460, ry = 330;
-    g.lineWidth = 2; g.strokeStyle = A(.22 * soft); g.setLineDash([3, 12]); g.beginPath(); g.arc(rx, ry, 300, 0, 7); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = B(.28 * soft); g.lineWidth = 4; g.beginPath(); g.arc(rx, ry, 240, -.6, 1.2); g.stroke();
-    g.strokeStyle = A(.3 * soft); g.lineWidth = 3; g.beginPath(); g.arc(rx, ry, 240, 2.4, 3.6); g.stroke();
-    for (let i = 0; i < 72; i++) { const an = i / 72 * Math.PI * 2, r0 = i % 6 ? 268 : 256; g.strokeStyle = A((i % 6 ? .12 : .3) * soft); g.lineWidth = i % 6 ? 1 : 2;
-      g.beginPath(); g.moveTo(rx + Math.cos(an) * r0, ry + Math.sin(an) * r0); g.lineTo(rx + Math.cos(an) * 280, ry + Math.sin(an) * 280); g.stroke(); }
-    g.strokeStyle = A(.18 * soft); g.lineWidth = 2; g.beginPath();
-    if (P.ring === 'tri') { for (let i = 0; i < 4; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](rx + Math.cos(an) * 170, ry + Math.sin(an) * 170); } }
-    else if (P.ring === 'hex') { for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](rx + Math.cos(an) * 180, ry + Math.sin(an) * 180); } }
-    else g.arc(rx, ry, P.ring === 'thin' ? 150 : 170, 0, 7);
-    g.stroke();
-    glow(g, rx, ry, 120, A(.1 * soft));
     g.globalCompositeOperation = 'source-over';
     // Scan lines, very faint, and a dark edge so text stays readable.
     g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);

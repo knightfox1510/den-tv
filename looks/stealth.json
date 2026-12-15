@@ -7,12 +7,13 @@
   "scene": "stealth",
   "hero": "none",
   "watcher": "reticle",
-  "focus": "spot",
+  "focus": "aura",
   "wake": "hudboot",
   "clock": "reactor-thin",
   "icons": "glass",
   "icon_layout": "row",
   "extras": "none",
   "moment": "none",
-  "accent": "#dfe6f2"
+  "accent": "#dfe6f2",
+  "holo": true
 }

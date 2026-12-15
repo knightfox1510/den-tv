@@ -680,6 +680,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // A single row never shows the names under its tiles (the title above the row names the app), so the
             // 7dp gap and 22dp label item_app.xml keeps for them would only lift the row: sit it that much lower.
             if (singleRow && !cfg.alwaysShowNames) want += (int) (29 * density);
+            // den-tv: the phone can lift the row (Tweak → Home → App row); the top room for the zoom always stays.
+            if (MainActivity.this.dockRow) {
+                int floor = (int) (AppAdapter.TOP_ROOM_DP * density);
+                want = Math.max(floor, want - Math.round((want - floor) * DenSettings.rowLift(MainActivity.this)));
+            }
             if (grid.getPaddingTop() != want) {
                 grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
                 // A vertical grid parks the dock on the new padding line by scrolling (onTileFocused); a sideways

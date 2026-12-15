@@ -20,6 +20,7 @@ can borrow any part, and a new look is usually a new mix rather than new code.
 | `extras` | Small moving things on top | `auto` or `none`, `flashes`, `flags`, `fireworks`, `crows`, `petals`, `embers`, `confetti`, `sparks`, `gold`, `silver`, `leaves`, `wisteria`, `rain`, `snow` |
 | `moment` | The big event the look reacts to | `goal`, `six`, `beam`, `arise`, `punch`, `gear5`, `drop` (new episode), `none` |
 | `figure` | Optional full cartoon character on the right, eyes following the app | `luffy`, `g5`, `zoro` |
+| `holo` | Optional: `true` makes Home the Holo Home: a big reactor clock with the greeting and date, glass panels for what's next and what the voice said, light running down the floor, a scan line | `true` / `false` |
 | `hud` | Optional: `true` shows the detailed system, network and feed panels | `true` / `false` |
 | `accent` | Highlight colour | `#RRGGBB` |
 | `goal_text` | Optional line shown with the goal moment | text |

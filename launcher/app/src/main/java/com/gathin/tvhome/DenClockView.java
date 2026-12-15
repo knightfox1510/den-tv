@@ -47,13 +47,16 @@ final class DenClockView extends View {
         }
     };
 
-    DenClockView(Context ctx, String style, String accentHex) {
+    DenClockView(Context ctx, String style, String accentHex) { this(ctx, style, accentHex, SCALE); }
+
+    /** scale: the clock's size against the mockup's 1920 grid (Home's clock is 0.7; the Holo Home's reactor is bigger). */
+    DenClockView(Context ctx, String style, String accentHex, float scale) {
         super(ctx);
         this.style = STYLES.contains(style) ? style : "thin";
         int a;
         try { a = Color.parseColor(accentHex); } catch (RuntimeException e) { a = 0xffff4d6d; }
         accent = a;
-        u = ctx.getResources().getDisplayMetrics().widthPixels / 1920f * SCALE;
+        u = ctx.getResources().getDisplayMetrics().widthPixels / 1920f * scale;
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         Typeface outfit = font(ctx, R.font.outfit, Typeface.SANS_SERIF);

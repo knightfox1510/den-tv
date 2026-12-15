@@ -52,6 +52,8 @@ android {
         unitTests.includeAndroidResources = true
         unitTests.all {
             systemProperty 'den.screens', project.findProperty('den.screens') ?: ''
+            systemProperty 'den.only', project.findProperty('den.only') ?: ''
+            systemProperty 'den.row', project.findProperty('den.row') ?: ''
             // Robolectric fetches its Android runtime itself; -Probolectric.repo=<maven mirror> points it elsewhere.
             if (project.hasProperty('robolectric.repo')) systemProperty 'robolectric.dependency.repo.url', project.property('robolectric.repo')
         }

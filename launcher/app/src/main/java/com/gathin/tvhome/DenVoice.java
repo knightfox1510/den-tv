@@ -351,7 +351,13 @@ final class DenVoice {
     /** Whether the TV can speak (false until the engine has started once and when it is missing). */
     static boolean engineOk() { return tts != null && ready; }
 
+    private static volatile String lastLine = "";
+
+    /** What the voice said last (the Holo Home shows it). */
+    static String lastLine() { return lastLine; }
+
     private static void speakNow(Context app, String text, String lang) {
+        lastLine = text;
         Locale loc = Locale.forLanguageTag(lang);
         int ok = tts.isLanguageAvailable(loc);
         tts.setLanguage(ok >= TextToSpeech.LANG_AVAILABLE ? loc : Locale.forLanguageTag("en-IN"));

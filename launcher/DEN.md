@@ -214,9 +214,13 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   and Spotify by their own links, else the TV's search), a look by name, a sleep timer, sleep, goodnight, the score
   and the time; English and everyday Hindi without a key. Anything else goes to Gemini with the TV's apps and looks
   and comes back as the same actions (kept to that list) and a reply in the language asked; Home says it.
-- **Reactor looks.** Cyan Core, Ember Core, Stealth and Nebula: grid-floor scenes, and the `reactor` clock styles
-  (the time inside counter-turning rings round a circle, triangle, hairline or hexagon core, swelling with the
-  voice; still when motion is off or Calm).
+- **Reactor looks and the Holo Home.** Cyan Core, Ember Core, Stealth and Nebula: grid-floor scenes, the `reactor`
+  clock styles (the time inside counter-turning rings round a circle, triangle, hairline or hexagon core, swelling
+  with the voice), and `holo` (`DenHoloView`): Home's clock block gives way to a big reactor with the greeting above
+  and the date below, glass panels on the right for what's next and what the voice said last, light running down the
+  floor, a scan line and rising specks. It sits behind Home's own pills and row, which work as always; still when
+  motion is off or Calm.
+- **App row position** (phone: Tweak → Home → App row): low (the launcher's own place), middle or high.
 - **Big & simple Home** (`DenSimpleActivity`), per person: a big clock and date, up to six huge tiles (an app, a
   YouTube search or a web address), a thick white ring on the chosen one and its name read out. Home hands over to
   it while that person watches; Menu shows the full Home until the TV sleeps.

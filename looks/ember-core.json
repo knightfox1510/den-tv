@@ -7,12 +7,13 @@
   "scene": "ember",
   "hero": "none",
   "watcher": "reticle",
-  "focus": "spot",
+  "focus": "aura",
   "wake": "powerup",
   "clock": "reactor-tri",
   "icons": "hud",
   "icon_layout": "carousel",
   "extras": "embers",
   "moment": "none",
-  "accent": "#ff6a3d"
+  "accent": "#ff6a3d",
+  "holo": true
 }

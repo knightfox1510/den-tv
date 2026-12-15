@@ -465,9 +465,12 @@ public class DenScreensTest {
         DenTheme.ensure(ctx);
         DenSettings.prefs(ctx).edit().putBoolean(DenSettings.WAKE, false).putString(DenSettings.NAME, "Riya").apply();
         ctx.getSharedPreferences(com.gathin.tvhome.Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putBoolean("animations", false).apply();
+        String only = System.getProperty("den.only", "");
         for (String[] run : new String[][]{{"crow-genjutsu", "3"}, {"crimson-moon", "4"}, {"master-blaster", "4"}, {"camp-nou", "2"}, {"super-saiyan", "5"}, {"straw-hat", "3"},
                 {"owl-post", "4"}, {"phoenix-song", "3"}, {"chamber", "4"}, {"great-hall", "3"}, {"quidditch", "4"},
                 {"cyan-core", "3"}, {"ember-core", "3"}, {"stealth", "3"}, {"nebula", "3"}}) {
+            if (!only.isEmpty() && !only.equals(run[0])) continue;
+            DenSettings.prefs(ctx).edit().putString(DenSettings.ROW_POS, System.getProperty("den.row", "")).apply();
             DenLooks.apply(ctx, DenLooks.byId(DenLooks.load(ctx), run[0]));
             // Itachi's crimson moon with the Sharingan following the picked app: a watcher change any phone can make.
             if (run[0].equals("crow-genjutsu")) DenSettings.prefs(ctx).edit().putString(DenLooks.OVERRIDE + run[0], new org.json.JSONObject().put("watcher", "sharingan").toString()).apply();

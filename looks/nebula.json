@@ -14,5 +14,6 @@
   "icon_layout": "carousel",
   "extras": "sparks",
   "moment": "none",
-  "accent": "#c08cff"
+  "accent": "#c08cff",
+  "holo": true
 }

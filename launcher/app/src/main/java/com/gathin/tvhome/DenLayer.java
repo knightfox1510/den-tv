@@ -160,7 +160,8 @@ final class DenLayer {
         layer.look = look;
         DenMoments.attach(layer.moments);
         DenIcons.use(look == null ? "" : look.icons, look == null ? "" : look.accent, look == null ? "" : look.id);
-        if (look != null) clock(activity, look);
+        if (look != null && look.holo) DenHoloView.attach(activity, look, motion);   // the Holo Home: its own big reactor clock
+        else if (look != null) clock(activity, look);
         int accent = 0xffff4d6d;
         if (look != null) {
             try { accent = android.graphics.Color.parseColor(look.accent); } catch (RuntimeException ignored) { }

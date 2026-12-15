@@ -57,6 +57,18 @@ final class DenSettings {
      * Calm: watchers still follow the app, but no extras, no focus effects, no idle movement, the wake and the big
      * moments as a short card, and only the plain zoom and fade for opening apps and coming back.
      */
+    /** Where the app row sits (phone: Tweak → Home → App row): "" low (the launcher's own place), middle or high. */
+    static final String ROW_POS = "row_pos";
+
+    /** How far up the row moves from its own place, as a share of the room above it: 0, a half, or all but a little. */
+    static float rowLift(Context ctx) {
+        switch (prefs(ctx).getString(ROW_POS, "")) {
+            case "middle": return 0.45f;
+            case "high": return 0.85f;
+            default: return 0f;
+        }
+    }
+
     static boolean calm(Context ctx) {
         String m = prefs(ctx).getString(MOTION, "");
         if ("calm".equals(m)) return true;

@@ -41,7 +41,7 @@ final class DenLooks {
         // Optional parts of the recipe (looks/README.md); empty when the look leaves them to the launcher.
         String clock = "", icons = "", iconLayout = "", hero = "", scene = "", audience = "everyone", moment = "none", extras = "auto",
                 figure = "", focus = "";
-        boolean hud;
+        boolean hud, holo;
         /** Place in the gallery: category blocks of 100 (looks/README.md). */
         int order = 9000;
         /** A photo look's photo (photos/photo-….jpg); "" for every other look. Its wallpaper is then PHOTO_FILE. */
@@ -196,6 +196,7 @@ final class DenLooks {
         l.extras = j.optString("extras", "auto");
         l.figure = j.optString("figure", "");
         l.hud = j.optBoolean("hud", false);
+        l.holo = j.optBoolean("holo", false);
         l.focus = j.optString("focus", "");
         l.order = j.optInt("order", 9000);
         StringBuilder w = new StringBuilder();
@@ -261,6 +262,7 @@ final class DenLooks {
             t.extras = o.optString("extras", look.extras);
             t.figure = look.figure;
             t.hud = look.hud;
+            t.holo = look.holo;
             t.focus = o.optString("focus", look.focus);
             t.order = look.order;
             t.photo = look.photo;
