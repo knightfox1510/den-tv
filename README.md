@@ -47,9 +47,19 @@ use an Android phone, or let Claude Code do it ([PROMPT.md](PROMPT.md)). It work
 | Together | Our Wall, Seoul Nights, Bollywood Marquee |
 | After dark | Noir, Velvet Night, High Roller, Midnight Lounge |
 | Geek & code | Geek HUD, Coder |
+| Reactor | Cyan Core, Ember Core, Stealth, Nebula: the clock inside a turning reactor that swells while the voice assistant speaks |
 
 Each look picks a scene, a hero, a watcher, a focus effect, a wake animation, a clock, extras and a
 big moment from one shared library. On top of any look you can switch on widgets: a "Did you know?" facts card or ticker about the heroes in the look, and a next-match countdown. App icons have 13 styles (Dragon Balls, Wanted posters, manga ink, neon, jersey patches and more) and 7 layouts (a football formation, a cricket field, a bookshelf, a big carousel and more), with live badges, smart order, a folder that unrolls like a scroll, and your own names and pictures. The Fan Hub opens from its dock tile in whichever look is on. [looks/README.md](looks/README.md) lists every option.
+
+## The voice assistant
+
+Give it a name (Jarvis, say) on the phone page and the TV greets you when it wakes, comments when you open an app or
+come back to Home, says goodnight and does what you ask from the phone: arrows, volume, open, search YouTube or the TV,
+play and pause, a sleep timer, the score. English and everyday Hindi without any key; anything else, in any language,
+with a free Gemini key. It speaks at its own day and night volume, can stay silent at night, and calls each person
+what they choose. Big & simple Home gives one person six huge tiles with their names read out. See
+[guide/voice.html](guide/voice.html) or the website's Voice page.
 
 ## Your own characters
 

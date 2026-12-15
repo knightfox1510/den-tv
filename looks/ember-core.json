@@ -1,0 +1,18 @@
+{
+  "id": "ember-core",
+  "name": "Ember Core",
+  "category": "Reactor",
+  "order": 1510,
+  "for": "everyone",
+  "scene": "ember",
+  "hero": "none",
+  "watcher": "reticle",
+  "focus": "spot",
+  "wake": "powerup",
+  "clock": "reactor-tri",
+  "icons": "hud",
+  "icon_layout": "carousel",
+  "extras": "embers",
+  "moment": "none",
+  "accent": "#ff6a3d"
+}

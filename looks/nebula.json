@@ -1,0 +1,18 @@
+{
+  "id": "nebula",
+  "name": "Nebula",
+  "category": "Reactor",
+  "order": 1530,
+  "for": "everyone",
+  "scene": "nebula",
+  "hero": "none",
+  "watcher": "reticle",
+  "focus": "aura",
+  "wake": "tunnel",
+  "clock": "reactor-hex",
+  "icons": "glass",
+  "icon_layout": "carousel",
+  "extras": "sparks",
+  "moment": "none",
+  "accent": "#c08cff"
+}

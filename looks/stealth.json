@@ -1,0 +1,18 @@
+{
+  "id": "stealth",
+  "name": "Stealth",
+  "category": "Reactor",
+  "order": 1520,
+  "for": "everyone",
+  "scene": "stealth",
+  "hero": "none",
+  "watcher": "reticle",
+  "focus": "spot",
+  "wake": "hudboot",
+  "clock": "reactor-thin",
+  "icons": "glass",
+  "icon_layout": "row",
+  "extras": "none",
+  "moment": "none",
+  "accent": "#dfe6f2"
+}

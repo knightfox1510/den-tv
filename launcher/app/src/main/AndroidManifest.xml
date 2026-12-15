@@ -149,6 +149,15 @@
             </intent-filter>
         </activity>
 
+        <!-- den-tv's Big & simple Home (DenSimpleActivity): six big tiles for a person who has it on. Home sends them
+             here; Home again brings them back. -->
+        <activity
+            android:name=".DenSimpleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape" />
+
         <activity
             android:name=".LauncherSettingsActivity"
             android:exported="false"

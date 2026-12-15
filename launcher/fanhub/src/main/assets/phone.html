@@ -320,6 +320,13 @@
         <button type="button" id="npMute" aria-pressed="false">Mute</button></div>
       <div class="vol" aria-hidden="true"><i id="npVol"></i></div>
     </div>
+    <div class="card" id="askCard">
+      <b id="askTitle">Ask your TV</b>
+      <p id="askHint" class="hint" style="margin:4px 0 8px">Tap the box, then the mic on your keyboard, and say it. "Volume 10", "open YouTube", "search Arijit Singh on YouTube", "down 3", "pause", "goodnight"… Hindi works too.</p>
+      <div class="row"><input id="askBox" type="search" enterkeyhint="send" placeholder="Say or type a command" style="flex:3"><button id="askMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak">🎤</button><button id="askGo" style="margin:0;flex:none;width:auto">Send</button></div>
+      <div class="chips" id="askChips" style="margin-top:8px"></div>
+      <div id="askMsg" class="msg" role="status"></div>
+    </div>
     <div class="dpad" role="group" aria-label="Arrows and OK">
       <button data-rc="up" class="u" aria-label="Up">▲</button><button data-rc="left" class="l" aria-label="Left">◀</button>
       <button data-rc="ok" class="c">OK</button>
@@ -363,6 +370,33 @@
     <details class="card" id="vcCard"><summary><span><b>Voice check</b><small>Why the remote's voice button might not listen</small></span></summary><div class="in">
       <div id="vcList"><p class="hint">Checking…</p></div>
       <button id="vcAgain" class="ghost">Check again</button>
+    </div></details>
+    <details class="card" id="vaCard"><summary><span><b>Voice assistant</b><small id="vaSum">The TV greets you, talks back and says goodnight</small></span></summary><div class="in">
+      <div id="vaOff" class="msg bad" hidden></div>
+      <label class="toggle"><span>Voice on<small>Greets you when the TV wakes, comments on apps, answers "Ask your TV" out loud</small></span><input type="checkbox" id="vaOn"></label>
+      <label for="vaName">Its name</label><input id="vaName" maxlength="20" placeholder="e.g. Jarvis">
+      <label for="vaChat">How chatty</label><select id="vaChat"><option value="quiet">Quiet: wake-up and goodnight only</option><option value="balanced">Balanced: about 1 app in 3, and coming back after 20 minutes</option><option value="full">Full: every app and every return</option></select>
+      <label for="vaLang">Language</label><select id="vaLang"></select>
+      <label for="vaDay">Day volume: <b id="vaDayN"></b></label><input id="vaDay" type="range" min="1" max="15" style="width:100%">
+      <label for="vaNight">Night volume: <b id="vaNightN"></b></label><input id="vaNight" type="range" min="1" max="15" style="width:100%">
+      <div class="row"><div style="flex:1"><label for="vaFrom">Night from</label><input id="vaFrom" type="time"></div><div style="flex:1"><label for="vaTo">to</label><input id="vaTo" type="time"></div></div>
+      <label for="vaMode">At night</label><select id="vaMode"><option value="quiet">Speak at the night volume</option><option value="silent">Stay silent (answers to "Ask" only)</option></select>
+      <p id="vaFixed" class="hint" hidden>This TV's volume is fixed (a soundbar or receiver sets it), so the voice speaks at whatever the TV is at.</p>
+      <div class="row"><button id="vaTest" class="ghost">Hear it</button><button id="vaGn" class="ghost">Goodnight now</button></div>
+      <p class="hint">Gemini (TV → Keys and live data) gives it fresh lines every day and understands anything you ask; without a key it knows the everyday commands. It speaks with the TV's own voice; a missing language can be added in the TV's Settings → System → Language → Text-to-speech.</p>
+      <h3 style="margin:16px 0 4px">For each person</h3>
+      <label for="vaWho">Person</label><select id="vaWho"></select>
+      <label for="vaAddr">It calls them</label><select id="vaAddr"><option value="">Nothing (just talks)</option><option value="sir">Sir</option><option value="ma'am">Ma'am</option><option value="name">Their name</option><option value="boss">Boss</option></select>
+      <label for="vaPLang">Their language</label><select id="vaPLang"></select>
+      <label class="toggle"><span>Big &amp; simple Home<small>Six huge tiles, big clock, names read out; for grandparents. Menu on the TV shows the full Home.</small></span><input type="checkbox" id="vaSimple"></label>
+      <div id="vaTiles" hidden></div>
+      <button id="vaTileSave" class="ghost" hidden>Save the tiles</button>
+      <h3 style="margin:16px 0 4px">Mic test</h3>
+      <p class="hint" id="micMics">For hands-free later: plug a USB mic into the TV, then test it from where you sit. The TV asks to allow the mic the first time.</p>
+      <button id="micGo" class="ghost">Test the mic (5 seconds)</button>
+      <div id="micBars" aria-hidden="true" style="display:flex;align-items:flex-end;gap:2px;height:48px;margin-top:10px"></div>
+      <div id="micMsg" class="msg" role="status"></div>
+      <div id="vaMsg" class="msg" role="status"></div>
     </div></details>
   </section>
 
@@ -1149,6 +1183,130 @@
   }
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
+  // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
+  const ASK = ['Volume 10', 'Open YouTube', 'Search Arijit Singh on YouTube', 'Down 3', 'Pause', 'What\'s the score?', 'Sleep in 30 minutes', 'Goodnight'];
+  ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
+  async function ask() {
+    const text = $('askBox').value.trim();
+    if (!text) { say($('askMsg'), 'Say or type something first.', true); $('askBox').focus(); return; }
+    say($('askMsg'), 'Asking…');
+    const r = (await api('/api/ask', { text })).json;
+    if (!r.ok) { say($('askMsg'), r.error || 'Couldn\'t do that.', true); return; }
+    const bad = (r.did || []).filter((d) => (d.result || '').startsWith('no:'));
+    say($('askMsg'), r.said ? '“' + r.said + '”' : bad.length ? bad[0].result.slice(3) : 'Done.', !!bad.length && !r.said);
+    $('askBox').value = '';
+  }
+  $('askGo').addEventListener('click', ask);
+  $('askBox').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ask(); } });
+  if (SR && window.isSecureContext) {
+    $('askMic').hidden = false;
+    $('askMic').addEventListener('click', () => {
+      const rec = new SR(); rec.lang = navigator.language || 'en-IN'; rec.interimResults = false;
+      say($('askMsg'), 'Listening…');
+      rec.onresult = (ev) => { $('askBox').value = ev.results[0][0].transcript; ask(); };
+      rec.onerror = () => say($('askMsg'), 'Didn\'t catch that. Try the mic on your keyboard.', true);
+      rec.start();
+    });
+  }
+  // Voice assistant: its settings live on Home (the launcher); each person's own choices and Big & simple tiles too.
+  const LANGS = [['en-IN', 'English (India)'], ['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['hi-IN', 'हिन्दी Hindi'], ['mr-IN', 'मराठी Marathi'], ['ta-IN', 'தமிழ் Tamil'],
+    ['te-IN', 'తెలుగు Telugu'], ['bn-IN', 'বাংলা Bengali'], ['gu-IN', 'ગુજરાતી Gujarati'], ['kn-IN', 'ಕನ್ನಡ Kannada'], ['ml-IN', 'മലയാളം Malayalam']];
+  LANGS.forEach(([v, t]) => { $('vaLang').appendChild(new Option(t, v)); });
+  $('vaPLang').appendChild(new Option('Same as the TV', '')); LANGS.forEach(([v, t]) => { $('vaPLang').appendChild(new Option(t, v)); });
+  let va = null, vaPeople = {}, vaApps = null;
+  async function vaLoad() {
+    const r = (await api('/api/assistant')).json;
+    $('vaOff').hidden = r.ok !== false || !r.error; if (r.ok === false && r.error) { $('vaOff').textContent = r.error; return; }
+    va = r;
+    $('vaOn').checked = r.on === '1'; $('vaName').value = r.name || ''; $('vaChat').value = r.chat || 'balanced'; $('vaLang').value = r.lang || 'en-IN';
+    const max = parseInt(r.max_volume || '15', 10);
+    ['vaDay', 'vaNight'].forEach((id) => { $(id).max = max; });
+    $('vaDay').value = r.vol_day; $('vaNight').value = r.vol_night; $('vaDayN').textContent = r.vol_day; $('vaNightN').textContent = r.vol_night;
+    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet';
+    $('vaFixed').hidden = r.fixed_volume !== '1';
+    $('vaSum').textContent = r.on === '1' ? (r.name || 'On') + ' · ' + r.chat + (r.night_now === '1' ? ' · night' : '') : 'Off';
+    try { vaPeople = JSON.parse(r.people_json || '{}'); } catch (e) { vaPeople = {}; }
+    const who = $('vaWho'), was = who.value; who.innerHTML = '';
+    (Array.isArray(r.people) ? r.people : []).forEach((p) => { if (!p.guest) who.appendChild(new Option(p.name, p.id)); });
+    who.value = [...who.options].some((o) => o.value === was) ? was : (who.options.length ? who.options[0].value : '');
+    vaPerson();
+  }
+  async function vaSave(body) {
+    const r = (await api('/api/assistant', body)).json;
+    say($('vaMsg'), r.ok ? 'Saved.' : (r.error || 'Couldn\'t save.'), !r.ok);
+    if (r.ok) { va = r; $('vaSum').textContent = r.on === '1' ? (r.name || 'On') + ' · ' + r.chat : 'Off'; try { if (r.people_json) vaPeople = JSON.parse(r.people_json); } catch (e) {} }
+  }
+  $('vaOn').addEventListener('change', () => vaSave({ on: $('vaOn').checked }));
+  $('vaName').addEventListener('change', () => vaSave({ name: $('vaName').value.trim() }));
+  ['vaChat', 'vaLang', 'vaMode'].forEach((id) => $(id).addEventListener('change', () => vaSave({ [{ vaChat: 'chat', vaLang: 'lang', vaMode: 'night_mode' }[id]]: $(id).value })));
+  [['vaDay', 'vol_day', 'vaDayN'], ['vaNight', 'vol_night', 'vaNightN']].forEach(([id, k, n]) => {
+    $(id).addEventListener('input', () => { $(n).textContent = $(id).value; });
+    $(id).addEventListener('change', () => vaSave({ [k]: parseInt($(id).value, 10) }));
+  });
+  [['vaFrom', 'night_from'], ['vaTo', 'night_to']].forEach(([id, k]) => $(id).addEventListener('change', () => vaSave({ [k]: $(id).value })));
+  $('vaTest').addEventListener('click', async () => {
+    const n = $('vaName').value.trim(), hi = ($('vaLang').value || '').startsWith('hi');
+    const r = (await api('/api/assistant', { say: hi ? 'नमस्ते! मैं ' + (n || 'आपका TV') + ' हूँ। सब तैयार है।' : 'Hello. ' + (n ? n + ' here. ' : '') + 'All systems are ready.', lang: $('vaLang').value })).json;
+    say($('vaMsg'), r.ok ? 'Listen to the TV.' : (r.error || 'Couldn\'t.'), !r.ok);
+  });
+  $('vaGn').addEventListener('click', async () => { const r = (await api('/api/assistant', { goodnight: true })).json; say($('vaMsg'), r.ok ? 'Goodnight!' : (r.error || 'Couldn\'t.'), !r.ok); });
+  function vaPerson() {
+    const id = $('vaWho').value, me = vaPeople[id] || {};
+    $('vaAddr').value = me.address || ''; $('vaPLang').value = me.lang || ''; $('vaSimple').checked = !!me.simple;
+    vaTiles(me.tiles || []);
+  }
+  $('vaWho').addEventListener('change', vaPerson);
+  const vaPersonSave = async (part) => {
+    const id = $('vaWho').value, body = Object.assign({ id }, part);
+    vaPeople[id] = Object.assign(vaPeople[id] || {}, part);
+    await vaSave({ person: body });
+  };
+  $('vaAddr').addEventListener('change', () => vaPersonSave({ address: $('vaAddr').value }));
+  $('vaPLang').addEventListener('change', () => vaPersonSave({ lang: $('vaPLang').value }));
+  $('vaSimple').addEventListener('change', () => { vaPersonSave({ simple: $('vaSimple').checked }); vaTiles((vaPeople[$('vaWho').value] || {}).tiles || []); });
+  async function vaTiles(tiles) {
+    const box = $('vaTiles'); box.innerHTML = '';
+    const on = $('vaSimple').checked; box.hidden = !on; $('vaTileSave').hidden = !on;
+    if (!on) return;
+    if (!vaApps) vaApps = (await api('/api/apps')).json.apps || [];
+    box.appendChild(el('p', 'hint', 'Up to six tiles. A tile opens an app, searches YouTube (a channel, bhajans, the news) or opens a web address.'));
+    for (let i = 0; i < 6; i++) {
+      const t = tiles[i] || { label: '', kind: 'app', target: '' };
+      const row = el('div', 'card'); row.style.cssText = 'margin:8px 0;padding:10px';
+      const label = el('input'); label.maxLength = 18; label.placeholder = 'Tile ' + (i + 1) + ' name, e.g. Bhajans'; label.value = t.label; label.dataset.f = 'label';
+      const kind = el('select'); [['app', 'Opens an app'], ['youtube', 'Searches YouTube'], ['url', 'Opens a web address']].forEach(([v, x]) => kind.appendChild(new Option(x, v))); kind.value = t.kind; kind.dataset.f = 'kind';
+      const target = el('div');
+      const draw = () => {
+        target.innerHTML = '';
+        if (kind.value === 'app') { const sel = el('select'); sel.appendChild(new Option('Pick an app', '')); vaApps.forEach((a) => sel.appendChild(new Option(a.label, a.pkg))); sel.value = t.kind === 'app' ? t.target : ''; sel.dataset.f = 'target'; target.appendChild(sel); }
+        else { const inp = el('input'); inp.placeholder = kind.value === 'youtube' ? 'What to search, e.g. Hanuman Chalisa' : 'https://…'; inp.value = t.kind === kind.value ? t.target : ''; inp.dataset.f = 'target'; target.appendChild(inp); }
+      };
+      kind.addEventListener('change', draw); draw();
+      row.appendChild(label); row.appendChild(kind); row.appendChild(target); box.appendChild(row);
+    }
+  }
+  $('vaTileSave').addEventListener('click', async () => {
+    const tiles = [...$('vaTiles').querySelectorAll('.card')].map((r) => ({ label: r.querySelector('[data-f=label]').value.trim(), kind: r.querySelector('[data-f=kind]').value, target: (r.querySelector('[data-f=target]') || {}).value || '' }))
+      .filter((t) => t.label && t.target);
+    await vaPersonSave({ tiles });
+  });
+  $('vaCard').addEventListener('toggle', () => { if ($('vaCard').open) { vaLoad(); micStatus(); } });
+  async function micStatus() {
+    const r = (await api('/api/mic')).json;
+    if (!r.mics) return;
+    const names = r.mics.filter((m) => m.kind !== 'telephony' && m.kind !== 'remote').map((m) => m.name + ' (' + m.kind + ')');
+    $('micMics').textContent = (r.usb ? 'USB mic found. ' : 'No USB mic found yet. ') + (names.length ? 'The TV sees: ' + names.join(', ') + '.' : 'The TV sees no microphone.')
+      + (r.allowed ? '' : ' The TV will ask to allow the mic the first time.');
+  }
+  $('micGo').addEventListener('click', async () => {
+    $('micGo').disabled = true; say($('micMsg'), 'Listening on the TV for 5 seconds. Speak from where you sit…'); $('micBars').innerHTML = '';
+    const r = (await api('/api/mic', { test: true })).json;
+    $('micGo').disabled = false;
+    if (!r.ok) { say($('micMsg'), r.error || 'The test didn\'t work.', true); micStatus(); return; }
+    (r.levels || []).forEach((v) => { const b = el('i'); b.style.cssText = 'flex:1;background:var(--acc);border-radius:2px;height:' + Math.max(2, v) + '%'; $('micBars').appendChild(b); });
+    say($('micMsg'), r.verdict + ' (Mic: ' + r.used + '.) The TV played back what it heard.', /^Silence/.test(r.verdict));
+    micStatus();
+  });
   // Your remote's buttons: learn one on the TV, pick what it opens.
   let rkHeard = null, rkPoll = null, rkActions = [];
   function showButtons(r) {

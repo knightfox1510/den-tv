@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>den-tv Voice Assistant</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A TV that greets you, talks back and does what you ask from your phone, in English or Hindi; with four high-tech Reactor looks and a Big & simple Home for grandparents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<!-- Vercel Web Analytics: page views and visitors, no cookies (the project's Analytics tab). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html">den<span>·</span>tv</a>
+  <nav aria-label="Pages"><ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="setup.html">Setup</a></li>
+    <li><a href="looks.html">Looks</a></li>
+    <li><a href="fanhub.html">Fan Hub</a></li>
+    <li><a href="phone.html">Phone app</a></li>
+    <li><a href="voice.html" aria-current="page">Voice</a></li>
+    <li><a href="keys.html">Keys</a></li>
+    <li><a href="help.html">Help</a></li>
+    <li><a href="credits.html">Credits</a></li>
+  </ul></nav>
+</div></header>
+<div class="wrap">
+  <header class="page-head">
+    <div class="eyebrow">Voice assistant</div>
+    <h1>A TV that talks back</h1>
+    <p class="lede">Name it whatever you like. It greets you when the TV wakes, comments when you open an app or come back to Home, says goodnight, and does what you ask from your phone: arrows, volume, open, search, play and pause, a sleep timer. Hindi works too.</p>
+  </header>
+
+  <section class="part" aria-labelledby="looksv">
+    <h2 id="looksv">With the Reactor looks</h2>
+    <p class="col">Four high-tech looks built for it: the clock sits inside a turning reactor that swells while the voice speaks, over a grid that runs to a lit horizon. The row shows a few apps at a time, with the rest peeking in at the edges.</p>
+    <div class="grid2">
+      <figure><a class="tv" href="img/home-cyan-core.jpg" target="_blank" rel="noopener"><img src="img/home-cyan-core.jpg" width="1280" height="720" alt="Cyan Core: the time inside an ice-blue reactor ring, over a blue grid floor, with glowing app tiles." loading="lazy"></a><figcaption><b style="color:var(--fg)">Cyan Core:</b> the classic ice-blue reactor.</figcaption></figure>
+      <figure><a class="tv" href="img/home-ember-core.jpg" target="_blank" rel="noopener"><img src="img/home-ember-core.jpg" width="1280" height="720" alt="Ember Core: a red and gold reactor with a triangle core, over a red grid." loading="lazy"></a><figcaption><b style="color:var(--fg)">Ember Core:</b> red and gold, a triangle core.</figcaption></figure>
+      <figure><a class="tv" href="img/home-stealth.jpg" target="_blank" rel="noopener"><img src="img/home-stealth.jpg" width="1280" height="720" alt="Stealth: hairline white rings on near-black, for late nights." loading="lazy"></a><figcaption><b style="color:var(--fg)">Stealth:</b> hairlines on black, easy on late-night eyes.</figcaption></figure>
+      <figure><a class="tv" href="img/home-nebula.jpg" target="_blank" rel="noopener"><img src="img/home-nebula.jpg" width="1280" height="720" alt="Nebula: a violet reactor with a hexagon core over a purple grid." loading="lazy"></a><figcaption><b style="color:var(--fg)">Nebula:</b> violet and pink, a hexagon core.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="setv">
+    <h2 id="setv">Turn it on</h2>
+    <ol class="do col">
+      <li>Update den-tv to 1.4 or later and the Fan Hub to 1.6 or later (they update themselves, or TV tab → Updates → Check now on the phone).</li>
+      <li>On the phone page: <span class="path"><span>Remote</span><span>Voice assistant</span></span>. Switch <b>Voice on</b> and give it a name.</li>
+      <li>Set <b>Day volume</b> and <b>Night volume</b>, and the night hours. It speaks at that level, then puts your volume back. At night it can also stay silent.</li>
+      <li>Press <b>Hear it</b>. If the TV says nothing, see <a href="#nosound">No sound</a> below.</li>
+      <li>Optional: on the <span class="path"><span>Looks</span></span> tab, pick a look from <b>Reactor</b>.</li>
+      <li>Optional: for each person, choose how it calls them (Sir, Ma'am, their name, Boss or nothing) and their language.</li>
+    </ol>
+  </section>
+
+  <section class="part" aria-labelledby="askv">
+    <h2 id="askv">Ask it</h2>
+    <p class="col">On the phone's Remote tab, tap <b>Ask your TV</b>, then the mic on your phone's keyboard, and speak. These work without any key:</p>
+    <div class="tablewrap"><table class="t">
+      <thead><tr><th scope="col">Say</th><th scope="col">It does</th></tr></thead>
+      <tbody>
+        <tr><td>"down 3", "go back", "go home", "select"</td><td>Moves round the TV like the remote (needs the den-tv helper)</td></tr>
+        <tr><td>"volume 10", "louder", "awaaz kam karo", "mute"</td><td>Sets the volume</td></tr>
+        <tr><td>"pause", "resume", "next episode"</td><td>Controls what's playing</td></tr>
+        <tr><td>"open Netflix", "YouTube kholo"</td><td>Opens the app</td></tr>
+        <tr><td>"search Arijit Singh on YouTube", "youtube pe bhajan lagao"</td><td>Searches YouTube, or the TV's own search for other apps</td></tr>
+        <tr><td>"sleep in 30 minutes", "goodnight"</td><td>Sleep timer, or says goodnight and switches off</td></tr>
+        <tr><td>"what's the score?", "what time is it?"</td><td>Answers out loud</td></tr>
+      </tbody>
+    </table></div>
+    <p class="dim small col">With a <a href="keys.html#gemini">Gemini key</a> it understands anything else too ("put on something funny", "switch to the stealth look"), answers in the language you asked in, and writes itself fresh lines every day so it doesn't repeat itself.</p>
+  </section>
+
+  <section class="part" aria-labelledby="bigv">
+    <h2 id="bigv">Big &amp; simple, for grandparents</h2>
+    <div class="grid2">
+      <div>
+        <p>Turn on <b>Big &amp; simple Home</b> for one person: six huge tiles with one word each, a big clock, and the chosen tile read out loud. A tile opens an app, searches YouTube ("Bhajans", "Cricket", "News") or opens a web address. Menu on the TV shows the full Home until it sleeps.</p>
+        <p class="dim small">Phone: Remote → Voice assistant → For each person.</p>
+      </div>
+      <figure><a class="tv" href="img/home-simple.jpg" target="_blank" rel="noopener"><img src="img/home-simple.jpg" width="1280" height="720" alt="Big and simple Home: a large clock and six big coloured tiles: YouTube, Cricket, Bhajans, News, Netflix and Weather." loading="lazy"></a></figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="handsv">
+    <h2 id="handsv">Hands-free, next</h2>
+    <p class="col">Remote microphones only listen while a button is held, so "Hey Jarvis" from the sofa needs a microphone that's always there: a small USB mic in the TV (on a USB extension so it sits near you, away from the speakers), or later a spare Android phone. Plug one in and run <b>Mic test</b> (Remote → Voice assistant): the TV says which mics it sees, listens for five seconds and plays back what it heard. Wake-word listening comes in the next update, once a mic has passed.</p>
+  </section>
+
+  <section class="part" id="nosound" aria-labelledby="nosoundh">
+    <h2 id="nosoundh">No sound?</h2>
+    <ul class="plain col">
+      <li>The TV speaks with Android's text-to-speech. Check <span class="path"><span>Settings</span><span>System</span><span>Language</span><span>Text-to-speech output</span></span> has an engine (Speech Services by Google), and that it wasn't switched off by Speed up: <span class="path"><span>Settings</span><span>Apps</span><span>See all apps</span><span>Show system apps</span><span>Speech Services by Google</span><span>Enable</span></span>.</li>
+      <li>Hindi and other languages may need their voice downloaded there too.</li>
+      <li>With a soundbar on fixed volume, the voice speaks at the soundbar's level; the day and night volumes don't apply.</li>
+      <li>Quiet hours with "Stay silent" mute everything except your own questions.</li>
+    </ul>
+    <p class="dim small col">Privacy: the voice runs on the TV. What you type or say into "Ask" is sent to Google only when it needs Gemini (anything beyond the everyday commands), and only if you added a key. The mic test keeps nothing.</p>
+  </section>
+</div>
+<div class="wrap">
+  <footer>
+    <p>den-tv is free and open source, built on <a href="https://github.com/Gathin23/cleanyourtv">cleanyourtv</a> by Gathin (MIT). <a href="credits.html">Credits</a> · <a href="https://github.com/knightfox1510/den-tv">Code and releases on GitHub</a></p>
+    <p>Not made by or connected to Google, any TV maker, club, league, broadcaster or studio. Players' and characters' names label fan tributes drawn in code; den-tv ships no photos or official artwork.</p>
+  </footer>
+</div>
+</body>
+</html>

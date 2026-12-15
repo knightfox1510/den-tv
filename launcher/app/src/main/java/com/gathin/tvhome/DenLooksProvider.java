@@ -28,6 +28,7 @@ public final class DenLooksProvider extends ContentProvider {
         if ("characters".equals(path)) return characters();
         if ("mine".equals(path)) return mine();
         if ("current".equals(path)) return current();
+        if ("voice".equals(path)) return DenVoiceSettings.query(getContext());
         if (!"looks".equals(uri.getLastPathSegment())) return null;
         DenTheme.ensure(getContext());
         List<DenLooks.Look> looks = DenLooks.load(getContext());
@@ -48,6 +49,7 @@ public final class DenLooksProvider extends ContentProvider {
         if ("override".equals(path) && values != null) return saveOverride(values);
         if ("photos".equals(path) && values != null) return photo(values);
         if ("people".equals(path) && values != null) return person(values);
+        if ("voice".equals(path) && values != null) return DenVoiceSettings.save(getContext(), values);
         if ("characters".equals(path) && values != null) return character(values);
         if ("mine".equals(path) && values != null) {
             int n = 0;
@@ -440,6 +442,24 @@ public final class DenLooksProvider extends ContentProvider {
         if (mode.startsWith("w")) return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_WRITE_ONLY
                 | android.os.ParcelFileDescriptor.MODE_CREATE | android.os.ParcelFileDescriptor.MODE_TRUNCATE);
         return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    /**
+     * The voice: "say" (arg the text; extras lang and kind), "goodnight" (returns ms, about how long it speaks) and
+     * "simple" (whether the person watching has Big & simple on). Callers hold tv.den.permission.LOOKS, as for the rest.
+     */
+    @Override public android.os.Bundle call(String method, String arg, android.os.Bundle extras) {
+        android.os.Bundle out = new android.os.Bundle();
+        // call() isn't covered by the provider's permission in the manifest, so it is checked here.
+        if (getContext().checkCallingPermission("tv.den.permission.LOOKS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && android.os.Binder.getCallingUid() != android.os.Process.myUid()) return out;
+        if ("say".equals(method)) {
+            DenVoice.say(getContext(), arg, extras == null ? "" : extras.getString("lang", ""), extras == null ? "reply" : extras.getString("kind", "reply"));
+            out.putBoolean("ok", true);
+        } else if ("goodnight".equals(method)) {
+            out.putLong("ms", DenVoice.goodnight(getContext()));
+        }
+        return out;
     }
 
     @Override public String getType(Uri uri) { return null; }

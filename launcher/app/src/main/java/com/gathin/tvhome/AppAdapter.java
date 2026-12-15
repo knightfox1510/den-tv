@@ -568,6 +568,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (ctx.getPackageManager().resolveActivity(byAction, 0) != null) i = byAction;
         }
         Intent target = i;
+        DenVoice.opened(ctx, e.pkg, e.label);   // den-tv: the voice may say something about it
         // den-tv: the look's opening animation (DenLaunch); without one, Home opens the app as before.
         if (ctx instanceof Activity && DenLaunch.open((Activity) ctx, tile, (options) -> {
             try {

@@ -6,6 +6,7 @@ PAGES = [('index', 'Home', 'den-tv', 'A home screen for Android TV and Google TV
          ('looks', 'Looks', 'den-tv Looks', 'Every den-tv look: wallpapers, watchers that follow the app you pick, clocks, icon styles, layouts, wake animations and big moments.'),
          ('fanhub', 'Fan Hub', 'den-tv Fan Hub', 'Your teams\' matches and live scores, next episodes, trail weather and widgets, on the TV.'),
          ('phone', 'Phone app', 'den-tv Phone App', 'Everything the den-tv phone page does: looks, tweaks, widgets, people, the remote and the TV\'s health.'),
+         ('voice', 'Voice', 'den-tv Voice Assistant', 'A TV that greets you, talks back and does what you ask from your phone, in English or Hindi; with four high-tech Reactor looks and a Big & simple Home for grandparents.'),
          ('keys', 'Keys', 'den-tv Free Keys', 'How to get the free Gemini, football-data.org and CricketData.org keys, and what each one adds.'),
          ('help', 'Help', 'den-tv Help', 'Updates, undo, privacy and fixes for common problems.'),
          ('credits', 'Credits', 'den-tv Credits', 'den-tv is built on cleanyourtv. The projects, data sources and fonts it uses.'),

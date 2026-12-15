@@ -22,7 +22,7 @@ import java.util.Locale;
  */
 final class DenClockView extends View {
     static final List<String> STYLES = List.of("thin", "brush", "crt", "neon", "board", "term", "hud", "analog", "flap",
-            "roll", "over", "words", "ring");
+            "roll", "over", "words", "ring", "reactor", "reactor-tri", "reactor-thin", "reactor-hex");
     private static final float SCALE = 0.7f;
     private static final String[] HOURS = {"twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"};
 
@@ -35,6 +35,7 @@ final class DenClockView extends View {
     private final Typeface light, thin, bold, bebas, vt, brushFace, mono;
     private final Calendar now = Calendar.getInstance();
     private String shown = "";
+    private final boolean moving;   // the reactor turns only while motion is on
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -63,6 +64,8 @@ final class DenClockView extends View {
         vt = font(ctx, R.font.vt323, Typeface.MONOSPACE);
         brushFace = font(ctx, R.font.kaushan_script, Typeface.SERIF);
         mono = Typeface.MONOSPACE;
+        moving = this.style.startsWith("reactor") && ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getBoolean("animations", true)
+                && !DenSettings.reducedMotion(ctx, false) && !DenSettings.calm(ctx);
     }
 
     private static Typeface font(Context ctx, int id, Typeface fallback) {
@@ -140,6 +143,7 @@ final class DenClockView extends View {
             case "hud": text(mono, 120, 0); w = width(t) + 46 * u; h = 190 * u; break;
             case "analog": w = h = 240 * u; break;
             case "ring": w = h = 300 * u; break;
+            case "reactor": case "reactor-tri": case "reactor-thin": case "reactor-hex": w = h = 440 * u; break;
             case "flap": w = (92 * 4 + 8 * 4 + 40) * u; h = 132 * u; break;
             case "roll": text(thin, 150, 0); w = width(t) + 90 * u; h = 160 * u; break;
             case "over": text(light, 140, 0); w = width(t) + (26 + 6 * 32) * u; h = 160 * u; break;
@@ -241,6 +245,7 @@ final class DenClockView extends View {
                 break;
             }
             case "analog": analog(c); break;
+            case "reactor": case "reactor-tri": case "reactor-thin": case "reactor-hex": reactor(c, t); break;
             case "ring": {
                 float r = 140 * u, cx = getWidth() / 2f, cy = H / 2f;
                 fill.setColor(0x59000000);
@@ -359,6 +364,90 @@ final class DenClockView extends View {
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(accent);
         c.drawCircle(cx, cy, 6 * s, fill);
+    }
+
+    /**
+     * The reactor (Reactor looks): the time inside two counter-turning rings around the look's core (circle,
+     * triangle, hairline or hexagon). It glows brighter and its core swells while the voice speaks (DenVoice.level),
+     * and turns at about 30 frames a second only while motion is on; otherwise it is still.
+     */
+    private void reactor(Canvas c, String t) {
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, k = getWidth() / 360f;   // drawn on a 360 grid
+        long ms = android.os.SystemClock.uptimeMillis();
+        float level = DenVoice.level();
+        float turn = moving ? (ms % 36000) / 36000f * 360f : 0;
+        boolean thinCore = style.equals("reactor-thin");
+        int dim = thinCore ? 0x66 : 0xaa;
+        fill.setStyle(Paint.Style.FILL);
+        fill.setShader(new android.graphics.RadialGradient(cx, cy, 175 * k, new int[]{(Math.round((0.28f + level * 0.4f) * 255) << 24) | (accent & 0xffffff), 0x00000000},
+                null, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, 175 * k, fill);
+        fill.setShader(null);
+        fill.setColor(0x8c02080f);
+        c.drawCircle(cx, cy, 128 * k, fill);
+        fill.setStyle(Paint.Style.STROKE);
+        fill.setStrokeCap(Paint.Cap.ROUND);
+        // Outer ring: dashes, turning one way, with one bright arc.
+        c.save(); c.rotate(turn, cx, cy);
+        fill.setStrokeWidth(2 * k);
+        fill.setColor((dim << 24) | (accent & 0xffffff));
+        fill.setPathEffect(new android.graphics.DashPathEffect(new float[]{4 * k, 12 * k}, 0));
+        c.drawCircle(cx, cy, 168 * k, fill);
+        fill.setPathEffect(null);
+        fill.setStrokeWidth(6 * k);
+        fill.setColor(accent);
+        box.set(cx - 168 * k, cy - 168 * k, cx + 168 * k, cy + 168 * k);
+        c.drawArc(box, -90, 70, false, fill);
+        c.restore();
+        // Inner ring: two arcs turning the other way.
+        c.save(); c.rotate(-turn * 1.7f, cx, cy);
+        fill.setStrokeWidth(5 * k);
+        fill.setColor(thinCore ? 0x88ffffff : 0xccffffff);
+        box.set(cx - 146 * k, cy - 146 * k, cx + 146 * k, cy + 146 * k);
+        c.drawArc(box, 200, 50, false, fill);
+        fill.setColor(accent);
+        c.drawArc(box, 20, 80, false, fill);
+        c.restore();
+        // Seconds, a thin arc just inside.
+        fill.setStrokeWidth(2 * k);
+        fill.setColor(0x33ffffff);
+        box.set(cx - 132 * k, cy - 132 * k, cx + 132 * k, cy + 132 * k);
+        c.drawArc(box, 0, 360, false, fill);
+        fill.setColor(accent);
+        c.drawArc(box, -90, 360 * sec() / 59f, false, fill);
+        // The core's shape, behind the digits.
+        float swell = 1 + level * 0.12f;
+        fill.setStrokeWidth((thinCore ? 1.5f : 3f) * k);
+        fill.setColor(((thinCore ? 0x88 : 0x99) << 24) | (accent & 0xffffff));
+        android.graphics.Path path = new android.graphics.Path();
+        if (style.equals("reactor-tri") || style.equals("reactor-hex")) {
+            int n = style.equals("reactor-tri") ? 3 : 6;
+            for (int i = 0; i <= n; i++) {
+                double a = -Math.PI / 2 + i * 2 * Math.PI / n;
+                float x = cx + (float) Math.cos(a) * 112 * k * swell, y = cy + (float) Math.sin(a) * 112 * k * swell;
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            c.drawPath(path, fill);
+        } else if (thinCore) {
+            for (int i = 0; i < 4; i++) {
+                double a = i * Math.PI / 2;
+                c.drawLine(cx + (float) Math.cos(a) * 100 * k, cy + (float) Math.sin(a) * 100 * k, cx + (float) Math.cos(a) * 118 * k, cy + (float) Math.sin(a) * 118 * k, fill);
+            }
+        } else {
+            fill.setStrokeWidth(10 * k);
+            fill.setPathEffect(new android.graphics.DashPathEffect(new float[]{16 * k, 7 * k}, 0));
+            fill.setColor((0x55 << 24) | (accent & 0xffffff));
+            c.drawCircle(cx, cy, 112 * k * swell, fill);
+            fill.setPathEffect(null);
+        }
+        fill.setStyle(Paint.Style.FILL);
+        text(thin, 96, Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setShadowLayer(18 * k, 0, 0, (0xcc << 24) | (accent & 0xffffff));
+        c.drawText(t, cx, cy + 34 * k, p);
+        p.clearShadowLayer();
+        p.setTextAlign(Paint.Align.LEFT);
+        if (moving) postInvalidateDelayed(level > 0 ? 33 : 50);
     }
 
     private void hand(Canvas c, float cx, float cy, float deg, float len, float w, int colour, float tail) {

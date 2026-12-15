@@ -73,9 +73,11 @@ final class DenLayer {
         @Override public void onReceive(Context ctx, Intent intent) {
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                 DenPeople.endGuest(ctx);   // a guest's turn ends when the TV sleeps
+                DenSimple.screenOff();     // and Menu's "full Home" on the big Home
                 return;
             }
             wakePending = true;
+            DenVoice.screenOn();
             // The broadcast can land after Home has already resumed; then play it now.
             if (activity.hasWindowFocus()) onResume();
         }
@@ -258,6 +260,8 @@ final class DenLayer {
     }
 
     void onResume() {
+        // Big & simple: the person watching has the big Home (DenSimpleActivity) instead.
+        if (DenSimple.on(activity)) activity.startActivity(new Intent(activity, DenSimpleActivity.class));
         heroWall();
         DenBadges.refresh(activity, () -> {
             View grid = activity.findViewById(R.id.grid);
@@ -270,9 +274,15 @@ final class DenLayer {
         DenMoments.attach(moments);
         content.post(DenMoments::replay);
         DenSettings.offerSetupOnce(activity);
-        if (!wakePending) { DenLaunch.back(activity, content.findFocus()); return; }   // back from an app: the back animation
+        if (!wakePending) {   // back from an app: the back animation, and the voice may say something
+            DenLaunch.back(activity, content.findFocus());
+            DenVoice.cameBack(activity);
+            return;
+        }
         wakePending = false;
         DenLaunch.forget();   // a wake plays instead
+        DenVoice.forget();
+        DenVoice.wake(activity);
         if (motion && DenSettings.wake(activity)) wake();
     }
 

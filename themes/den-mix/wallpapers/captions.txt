@@ -87,3 +87,7 @@
 92-hero-harry.jpg	Hero Wall · Harry
 93-hero-hermione.jpg	Hero Wall · Hermione
 94-hero-dumbledore.jpg	Hero Wall · Dumbledore
+95-cyan-core.jpg	Cyan Core
+96-ember-core.jpg	Ember Core
+97-stealth.jpg	Stealth
+98-nebula.jpg	Nebula

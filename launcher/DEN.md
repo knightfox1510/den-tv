@@ -201,6 +201,28 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   wallpapers with a dark glow and outline. Tweak → Text contrast: Normal, Strong or Off.
 - **Speed-up status** (phone: TV → Speed up): this TV's tested list with each app On or Off, and a button that
   opens Speed up on the TV.
+- **Voice assistant** (phone: Remote → Voice assistant, off at first). Home speaks with Android's text-to-speech
+  (`DenVoice`): a greeting when the TV wakes (with the next match from the Fan Hub), a line when an app opens or Home
+  comes back after one, and goodnight. Its own day and night volumes (set for the line, then yours is put back;
+  a fixed-volume TV speaks at its level), night hours with "speak quietly" or "stay silent", chattiness (quiet,
+  balanced, full; never two lines within 20 seconds), a name, a language, and per person how it calls them and their
+  language. Lines come from `DenVoiceLines` plus a daily batch the Fan Hub writes with Gemini; none repeats within a
+  week while others are left. A remote button can be "Goodnight" (says it, then sleeps; Android 12 won't let apps
+  catch Power itself).
+- **Ask your TV** (phone: Remote). `Jarvis` in the Fan Hub turns a sentence into actions: arrows and OK with counts,
+  Back, Home, volume up, down, mute or to a level, play, pause, next, open an app by name, search YouTube (or Netflix
+  and Spotify by their own links, else the TV's search), a look by name, a sleep timer, sleep, goodnight, the score
+  and the time; English and everyday Hindi without a key. Anything else goes to Gemini with the TV's apps and looks
+  and comes back as the same actions (kept to that list) and a reply in the language asked; Home says it.
+- **Reactor looks.** Cyan Core, Ember Core, Stealth and Nebula: grid-floor scenes, and the `reactor` clock styles
+  (the time inside counter-turning rings round a circle, triangle, hairline or hexagon core, swelling with the
+  voice; still when motion is off or Calm).
+- **Big & simple Home** (`DenSimpleActivity`), per person: a big clock and date, up to six huge tiles (an app, a
+  YouTube search or a web address), a thick white ring on the chosen one and its name read out. Home hands over to
+  it while that person watches; Menu shows the full Home until the TV sleeps.
+- **Mic test** (Fan Hub `MicTest`): which microphones the TV sees (USB, built-in, Bluetooth), five seconds of
+  listening on a screen of its own (where Android allows an app to listen), the levels on the phone and the sound
+  played back on the TV. Nothing is kept. Groundwork for hands-free listening with a USB mic.
 - **Everything else from cleanyourtv:** dock and grid, D-pad navigation, Inputs and Wi-Fi pills, Launcher
   settings, the remote-button helpers and the safety checks in the install script.
 

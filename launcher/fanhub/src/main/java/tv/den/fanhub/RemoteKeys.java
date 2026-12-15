@@ -26,7 +26,7 @@ final class RemoteKeys {
     private static final String PREFS = "remote_keys";
     static final long LEARN_MS = 20_000;
     /** Actions a button can do besides opening an app. */
-    static final String[][] ACTIONS = {{"home", "Home"}, {"back", "Back"}, {"sleep", "Sleep"}, {"settings", "Settings"}, {"mute", "Mute"}, {"play_pause", "Play / pause"}};
+    static final String[][] ACTIONS = {{"home", "Home"}, {"back", "Back"}, {"sleep", "Sleep"}, {"settings", "Settings"}, {"mute", "Mute"}, {"play_pause", "Play / pause"}, {"goodnight", "Goodnight (says it, then sleeps)"}};
 
     private static volatile long learnUntil;
     private static volatile JSONObject heard;
@@ -178,6 +178,7 @@ final class RemoteKeys {
             case "home": return Helper.home();
             case "back": return Helper.back();
             case "sleep": return Helper.sleep();
+            case "goodnight": return Jarvis.goodnight(ctx);
             case "settings": return Helper.start(new Intent(Settings.ACTION_SETTINGS));
             case "mute": {
                 AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);

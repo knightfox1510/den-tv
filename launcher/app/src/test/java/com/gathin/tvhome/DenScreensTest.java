@@ -466,7 +466,8 @@ public class DenScreensTest {
         DenSettings.prefs(ctx).edit().putBoolean(DenSettings.WAKE, false).putString(DenSettings.NAME, "Riya").apply();
         ctx.getSharedPreferences(com.gathin.tvhome.Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putBoolean("animations", false).apply();
         for (String[] run : new String[][]{{"crow-genjutsu", "3"}, {"crimson-moon", "4"}, {"master-blaster", "4"}, {"camp-nou", "2"}, {"super-saiyan", "5"}, {"straw-hat", "3"},
-                {"owl-post", "4"}, {"phoenix-song", "3"}, {"chamber", "4"}, {"great-hall", "3"}, {"quidditch", "4"}}) {
+                {"owl-post", "4"}, {"phoenix-song", "3"}, {"chamber", "4"}, {"great-hall", "3"}, {"quidditch", "4"},
+                {"cyan-core", "3"}, {"ember-core", "3"}, {"stealth", "3"}, {"nebula", "3"}}) {
             DenLooks.apply(ctx, DenLooks.byId(DenLooks.load(ctx), run[0]));
             // Itachi's crimson moon with the Sharingan following the picked app: a watcher change any phone can make.
             if (run[0].equals("crow-genjutsu")) DenSettings.prefs(ctx).edit().putString(DenLooks.OVERRIDE + run[0], new org.json.JSONObject().put("watcher", "sharingan").toString()).apply();
@@ -495,6 +496,23 @@ public class DenScreensTest {
             save(b, "showcase-" + run[0]);
             ctl.pause().stop().destroy();
         }
+    }
+
+    /** Big & simple Home: six big tiles, the first one picked. */
+    @Test public void simpleHome() throws IOException, org.json.JSONException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        org.json.JSONArray tiles = new org.json.JSONArray();
+        for (String[] t : new String[][]{{"YouTube", "app", "com.google.android.youtube.tv"}, {"Cricket", "youtube", "cricket highlights"}, {"Bhajans", "youtube", "bhajan"},
+                {"News", "youtube", "aaj tak live"}, {"Netflix", "app", "com.netflix.ninja"}, {"Weather", "url", "https://weather.com"}})
+            tiles.put(new org.json.JSONObject().put("label", t[0]).put("kind", t[1]).put("target", t[2]));
+        DenVoiceSettings.person(ctx, new org.json.JSONObject().put("id", DenPeople.current(ctx).id).put("simple", true).put("tiles", tiles).toString());
+        org.robolectric.android.controller.ActivityController<DenSimpleActivity> ctl = Robolectric.buildActivity(DenSimpleActivity.class).setup();
+        View root = ctl.get().getWindow().getDecorView();
+        for (int k = 0; k < 3; k++) { layout(root, 1920, 1080); org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS); }
+        Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        save(b, "simple-home");
+        ctl.pause().stop().destroy();
     }
 
     /** Every opening and back animation half way, over Camp Nou with a tile picked at the bottom: one sheet. */

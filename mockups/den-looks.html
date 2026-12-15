@@ -1564,6 +1564,52 @@ ground shadow, no text. Portrait 9:16, high resolution.</pre>
   });
   HERO_ORDER.push('harry', 'hermione', 'dumbledore');
 
+  /* ===================== REACTOR: four high-tech scenes for the reactor looks, drawn in code ===================== */
+  // A dark room of light: a glow where the clock sits, a grid floor running to a lit horizon, a faint ring of
+  // instruments in the sky and a few stars. The animated reactor itself is the clock (style "reactor").
+  const REACTOR_PAL = {
+    core: { bg: [[0, '#01060d'], [.55, '#031524'], [1, '#010409']], a: '0,200,255', b: '120,90,255', ring: 'circle' },
+    ember: { bg: [[0, '#0a0201'], [.55, '#1e0703'], [1, '#060100']], a: '255,90,40', b: '255,190,70', ring: 'tri' },
+    stealth: { bg: [[0, '#030304'], [.55, '#0b0c10'], [1, '#020203']], a: '210,220,235', b: '120,130,150', ring: 'thin' },
+    nebula: { bg: [[0, '#05020c'], [.55, '#170a2e'], [1, '#04010a']], a: '190,130,255', b: '255,110,210', ring: 'hex' },
+  };
+  function reactorScene(g, kind) {
+    const P = REACTOR_PAL[kind], A = (o) => 'rgba(' + P.a + ',' + o + ')', B = (o) => 'rgba(' + P.b + ',' + o + ')';
+    const soft = kind === 'stealth' ? .45 : 1;
+    g.fillStyle = lin(g, 0, H, P.bg); g.fillRect(0, 0, W, H);
+    stars(g, 260, 560, 71, kind === 'stealth' ? .5 : .8);
+    glow(g, 330, 250, 620, A(.34 * soft));
+    glow(g, 1560, 170, 640, B(.2 * soft));
+    // The horizon and the floor grid.
+    const hz = 640, cx = 960;
+    g.globalCompositeOperation = 'lighter';
+    glow(g, cx, hz, 900, A(.2 * soft));
+    g.strokeStyle = A(.75 * soft); g.lineWidth = 2; g.beginPath(); g.moveTo(0, hz); g.lineTo(W, hz); g.stroke();
+    for (let i = 1; i < 14; i++) { const t = i / 14, y = hz + (H - hz) * t * t; g.strokeStyle = A((.12 + t * .3) * soft); g.lineWidth = 1 + t * 1.5; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    for (let i = -16; i <= 16; i++) { g.strokeStyle = A(.16 * soft); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx + i * 22, hz); g.lineTo(cx + i * 260, H); g.stroke(); }
+    // The instruments ring in the sky (right), in the look's shape.
+    const rx = 1460, ry = 330;
+    g.lineWidth = 2; g.strokeStyle = A(.22 * soft); g.setLineDash([3, 12]); g.beginPath(); g.arc(rx, ry, 300, 0, 7); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = B(.28 * soft); g.lineWidth = 4; g.beginPath(); g.arc(rx, ry, 240, -.6, 1.2); g.stroke();
+    g.strokeStyle = A(.3 * soft); g.lineWidth = 3; g.beginPath(); g.arc(rx, ry, 240, 2.4, 3.6); g.stroke();
+    for (let i = 0; i < 72; i++) { const an = i / 72 * Math.PI * 2, r0 = i % 6 ? 268 : 256; g.strokeStyle = A((i % 6 ? .12 : .3) * soft); g.lineWidth = i % 6 ? 1 : 2;
+      g.beginPath(); g.moveTo(rx + Math.cos(an) * r0, ry + Math.sin(an) * r0); g.lineTo(rx + Math.cos(an) * 280, ry + Math.sin(an) * 280); g.stroke(); }
+    g.strokeStyle = A(.18 * soft); g.lineWidth = 2; g.beginPath();
+    if (P.ring === 'tri') { for (let i = 0; i < 4; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](rx + Math.cos(an) * 170, ry + Math.sin(an) * 170); } }
+    else if (P.ring === 'hex') { for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](rx + Math.cos(an) * 180, ry + Math.sin(an) * 180); } }
+    else g.arc(rx, ry, P.ring === 'thin' ? 150 : 170, 0, 7);
+    g.stroke();
+    glow(g, rx, ry, 120, A(.1 * soft));
+    g.globalCompositeOperation = 'source-over';
+    // Scan lines, very faint, and a dark edge so text stays readable.
+    g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    glow(g, 960, 1080, 820, 'rgba(0,0,0,.45)');
+  }
+  Object.assign(SCENES, {
+    core: { n: 'Reactor: cyan core', p: (g) => reactorScene(g, 'core') }, ember: { n: 'Reactor: ember core', p: (g) => reactorScene(g, 'ember') },
+    stealth: { n: 'Reactor: stealth', p: (g) => reactorScene(g, 'stealth') }, nebula: { n: 'Reactor: nebula', p: (g) => reactorScene(g, 'nebula') },
+  });
+
   // Emblems behind the hero's name (drawHero), centred near 1450, 430 like the others.
   const HP_EMB = {
     glasses(g, soft) {
@@ -1889,15 +1935,19 @@ ground shadow, no text. Portrait 9:16, high resolution.</pre>
     L('chamber', 'Chamber of Secrets', 'Wizarding World', 'G', 'chamber', 'none', 'snake', 'ripple', 'ink', 'brush', 'silver', 'drop', '#3ddc84', ''),
     L('great-hall', 'The Great Hall', 'Wizarding World', 'G', 'greathall', 'hermione', 'owl', 'spot', 'bloom', 'words', 'gold', 'drop', '#e8c46a', ''),
     L('quidditch', 'Quidditch Final', 'Wizarding World', 'G', 'pitch', 'none', 'snitch', 'arc', 'tunnel', 'board', 'flags', 'goal', '#f2c94e', 'QUIDDITCH FINAL · 150 POINTS'),
+    L('cyan-core', 'Cyan Core', 'Reactor', 'B', 'core', 'none', 'reticle', 'spot', 'hudboot', 'hud', 'sparks', 'none', '#38d8ff', ''),
+    L('ember-core', 'Ember Core', 'Reactor', 'B', 'ember', 'none', 'reticle', 'spot', 'powerup', 'hud', 'embers', 'none', '#ff6a3d', ''),
+    L('stealth', 'Stealth', 'Reactor', 'B', 'stealth', 'none', 'reticle', 'spot', 'hudboot', 'thin', 'none', 'none', '#dfe6f2', ''),
+    L('nebula', 'Nebula', 'Reactor', 'B', 'nebula', 'none', 'reticle', 'aura', 'tunnel', 'hud', 'sparks', 'none', '#c08cff', ''),
   ];
   const ICON_PICK = { 'owl-post': 'wanted arc', 'phoenix-song': 'glass carousel', chamber: 'glass row', 'great-hall': 'wanted shelf', quidditch: 'patch row', 'rocafonda-304': 'sticker row', wonderkid: 'patch formation', 'barca-wings': 'patch formation', 'master-blaster': 'score field', 'camp-nou': 'patch formation', clasico: 'patch formation', floodlights: 'patch row', goat: 'pin carousel', albiceleste: 'patch arc', wankhede: 'score field', 'king-kohli': 'pin carousel', 'chase-master': 'score row', 'blue-billion': 'score field', hitman: 'score field',
     'hero-wall': 'glass carousel', 'super-saiyan': 'dball arc', 'ultra-instinct': 'glass row', 'nine-tails': 'manga row', 'sage-mode': 'sticker arc', 'straw-hat': 'wanted arc', 'three-sword': 'manga row', navigator: 'sticker arc', 'butterfly-mansion': 'glass row', 'copy-ninja': 'manga row', 'crow-genjutsu': 'manga row',
     'fire-fist': 'wanted row', room: 'glass row', 'black-leg': 'wanted row', 'hana-hana': 'wanted shelf', 'drum-island': 'sticker row', geek: 'hud rail', coder: 'pixel rail', gear5: 'sticker arc', wanted: 'wanted row', 'king-of-hell': 'manga row', 'lost-again': 'wanted arc',
     prince: 'hud row', avenger: 'manga row', strongest: 'glass row', bankai: 'manga row', arise: 'hud carousel', 'one-punch': 'manga row', 'set-ablaze': 'manga row', 'king-of-curses': 'manga row', 'crimson-moon': 'manga row', domain: 'glass carousel', 'grand-line': 'wanted arc',
-    'water-breathing': 'manga row', manga: 'manga shelf', 'anime-dusk': 'glass row', 'trail-dawn': 'sticker arc', monsoon: 'sticker row', neon: 'neon row', diwali: 'pin arc', seoul: 'neon carousel', marquee: 'neon row', noir: 'white row', velvet: 'pin row', 'high-roller': 'pin carousel', 'midnight-lounge': 'neon row', 'our-wall': 'sticker shelf' };
+    'water-breathing': 'manga row', manga: 'manga shelf', 'anime-dusk': 'glass row', 'trail-dawn': 'sticker arc', monsoon: 'sticker row', neon: 'neon row', diwali: 'pin arc', seoul: 'neon carousel', marquee: 'neon row', noir: 'white row', velvet: 'pin row', 'high-roller': 'pin carousel', 'midnight-lounge': 'neon row', 'our-wall': 'sticker shelf', 'cyan-core': 'hud carousel', 'ember-core': 'hud carousel', stealth: 'glass row', nebula: 'glass carousel' };
   LOOKS.forEach((l) => { const [st, ly] = (ICON_PICK[l.id] || 'white row').split(' '); l.icons = st; l.iconLayout = ly; });
   const SCENE_AMB = { castle: 'snow', phoenix: 'embers', chamber: 'silver', greathall: 'gold', pitch: 'flags', sharjah: 'gold', yamalnou: 'flags', wings: 'flags', campnou: 'flags', floodlights: 'flashes', wankhede: 'fireworks', bluebillion: 'flashes', crimson: 'crows', domain: 'sparks', diwali: 'fireworks', saiyan: 'gold', ui: 'silver', kurama: 'embers', hokage: 'leaves', zoro: 'leaves', wisteria: 'wisteria', leaf: 'leaves', firefist: 'embers', room: 'snow', drum: 'snow', hitman: 'fireworks', gate: 'sparks', asura: 'embers', lost: 'leaves', vegeta: 'sparks', noir: 'rain', velvet: 'embers', monsoon: 'rain', neon: 'rain', seoul: 'petals', marquee: 'embers' };
-  const CATS = ['All', 'Favourites', 'Football', 'Cricket', 'One Piece', 'Dragon Ball', 'Naruto', 'Demon Slayer', 'Jujutsu Kaisen', 'Anime', 'Wizarding World', 'Heroes', 'Outdoors', 'Seasonal', 'Together', 'After dark', 'Geek & code', 'My looks'];
+  const CATS = ['All', 'Favourites', 'Football', 'Cricket', 'One Piece', 'Dragon Ball', 'Naruto', 'Demon Slayer', 'Jujutsu Kaisen', 'Anime', 'Wizarding World', 'Heroes', 'Outdoors', 'Seasonal', 'Together', 'After dark', 'Geek & code', 'Reactor', 'My looks'];
 
   const PEOPLE = { G: { name: 'Gaurav', av: '#ffd36e', tags: ['FC Barcelona', 'India', 'Mumbai Indians', 'La Liga', 'EPL', 'One Piece', 'Jujutsu Kaisen', 'Demon Slayer', 'Hiking'] }, P: { name: 'Partner', av: '#ff9ec4' }, X: { name: 'Guest', av: '#9fe6ff' } };
   const NAMES0 = (() => { try { return JSON.parse(localStorage.getItem('den2.names')) || {}; } catch (e) { return {}; } })();

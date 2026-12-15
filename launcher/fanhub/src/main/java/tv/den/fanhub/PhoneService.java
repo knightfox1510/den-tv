@@ -26,6 +26,7 @@ public final class PhoneService extends Service {
                 Rules.tick(PhoneService.this);
                 Updater.tick(PhoneService.this);
                 Widgets.tick(PhoneService.this);
+                Jarvis.tick(PhoneService.this);
             });
             main.postDelayed(this, TICK_MS);
         }

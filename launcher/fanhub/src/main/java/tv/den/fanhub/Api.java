@@ -55,7 +55,7 @@ final class Api {
             NEW_PHOTO = Uri.parse(L + "photos/new");
     private static final Set<String> PATHS = new HashSet<>(Arrays.asList("/api/remote", "/api/apps", "/api/app", "/api/launch",
             "/api/inputs", "/api/input", "/api/watchnow", "/api/override", "/api/photos", "/api/tv", "/api/speedtest", "/api/clean",
-            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice"));
+            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic"));
 
     private final Context ctx;
     private final PhoneServer server;
@@ -103,6 +103,13 @@ final class Api {
             case "/api/keys": return keys(in);
             case "/api/buttons": return buttons(in);
             case "/api/voice": return Voice.check(ctx).put("ok", true);
+            case "/api/ask": {
+                String q = in.optString("text").trim();
+                if (q.isEmpty()) return fail("Say or type something first.");
+                return Jarvis.ask(ctx, q.length() > 300 ? q.substring(0, 300) : q);
+            }
+            case "/api/assistant": return assistant(in);
+            case "/api/mic": return in.optBoolean("test") ? MicTest.run(ctx) : MicTest.status(ctx);
             case "/api/search": {
                 String q = in.optString("q").trim();
                 if (q.isEmpty()) return fail("Say or type what to find first.");
@@ -188,6 +195,24 @@ final class Api {
             return fail("That button or app can't be used.");
         if (in.has("remove")) RemoteKeys.remove(ctx, in.optString("remove"));
         return RemoteKeys.status(ctx).put("ok", true);
+    }
+
+    /**
+     * The voice assistant: GET its settings (kept by Home), the people and whether the helper is on; with settings
+     * saves them; {say: text} says it as a test; {goodnight: true} says goodnight and sleeps.
+     */
+    private JSONObject assistant(JSONObject in) throws JSONException {
+        if (in.has("say")) {
+            Jarvis.say(ctx, in.optString("say").length() > 200 ? in.optString("say").substring(0, 200) : in.optString("say"), in.optString("lang"));
+            return ok(true);
+        }
+        if (in.optBoolean("goodnight")) return Jarvis.goodnight(ctx) ? ok(true) : fail(helperNeeded());
+        boolean saved = true;
+        if (in.length() > 0) saved = Jarvis.saveVoice(ctx, in);
+        JSONObject v = Jarvis.voice(ctx);
+        if (v.length() == 0) return fail("Update the den-tv launcher (1.4 or later) for the voice.");
+        v.put("people_json", v.optString("people", "{}"));   // each person's own voice choices; "people" is the list below
+        return v.put("ok", saved).put("helper", Helper.on()).put("gemini", !Store.geminiKey(ctx).isEmpty()).put("people", people().optJSONArray("people"));
     }
 
     static String helperNeeded() {

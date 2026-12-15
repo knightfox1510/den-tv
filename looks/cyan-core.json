@@ -1,0 +1,18 @@
+{
+  "id": "cyan-core",
+  "name": "Cyan Core",
+  "category": "Reactor",
+  "order": 1500,
+  "for": "everyone",
+  "scene": "core",
+  "hero": "none",
+  "watcher": "reticle",
+  "focus": "spot",
+  "wake": "hudboot",
+  "clock": "reactor",
+  "icons": "hud",
+  "icon_layout": "carousel",
+  "extras": "sparks",
+  "moment": "none",
+  "accent": "#38d8ff"
+}

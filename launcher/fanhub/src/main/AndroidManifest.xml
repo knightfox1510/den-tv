@@ -16,6 +16,8 @@
     <!-- "Close background apps" and the Wi-Fi strength on the phone's TV page. -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The mic test (MicTest), asked for the first time it runs; nothing is recorded otherwise. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Updates: den-tv and the Fan Hub from the repo's releases (Updater); on Android 12 and later without asking
          each time, as their installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -42,6 +44,7 @@
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:label="Fan Hub"
@@ -53,6 +56,12 @@
 
         <!-- The launcher's game_day contract: Home reads this provider's turns (GameDay.META). -->
         <meta-data android:name="com.gathin.tvhome.games" android:value="tv.den.fanhub.games" />
+
+        <activity
+            android:name=".MicAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
 
         <provider
             android:name=".TurnsProvider"
