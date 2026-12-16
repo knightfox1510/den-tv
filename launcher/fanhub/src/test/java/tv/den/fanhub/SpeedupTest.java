@@ -34,6 +34,24 @@ public class SpeedupTest {
         assertEquals("google-chromecast-gtv-4k", m.get(0).folder);
     }
 
+    @Test public void aKonkaBuiltVu4kHasNoListButASimilarOne() throws Exception {
+        // This one is a different Vu 4K (Konka's, board keoneae): no list is tested on it.
+        assertTrue(Speedup.match(lists(), "VU", "KONKA", "VU 4K Google TV", "keoneae", "keoneae", "keoneae", "keoneae").isEmpty());
+        List<Speedup.TvList> s = Speedup.similar(lists(), "VU", "KONKA", "VU 4K Google TV");
+        assertFalse(s.isEmpty());
+        assertEquals("vu-vibe-tv", s.get(0).folder);   // also a Vu built by Konka
+        assertTrue(Speedup.similar(lists(), "Acme", "Acme", "A1").isEmpty());
+    }
+
+    @Test public void onlyPortableAppsComeFromASimilarTv() {
+        assertTrue(Speedup.PORTABLE.matcher("tv.anoki.acr.anokiacroptin").matches());
+        assertTrue(Speedup.PORTABLE.matcher("com.google.android.feedback").matches());
+        assertTrue(Speedup.PORTABLE.matcher("com.google.android.videos").matches());
+        assertFalse(Speedup.PORTABLE.matcher("com.google.android.katniss").matches());   // the voice button
+        assertFalse(Speedup.PORTABLE.matcher("com.realtek.kara").matches());
+        assertFalse(Speedup.PORTABLE.matcher("com.mediatek.wwtv.tvcenter").matches());
+    }
+
     @Test public void theBrandHasToMatch() throws Exception {
         assertTrue(Speedup.match(lists(), "Acme", "Acme", "A1", "lushan").isEmpty());
     }

@@ -162,6 +162,57 @@ final class Speedup {
         return out;
     }
 
+    // ---- a similar TV's list, for a TV with none of its own --------------------------------------------------------
+
+    /**
+     * The only parts of another TV's list offered on a TV that has no tested list: background apps that are the same on
+     * every Android TV, whatever the chip or maker's firmware: viewing trackers (ACR), Google's feedback and partner
+     * setup, and Google Play Movies. Never the Assistant (it answers the remote's voice button), never anything of the
+     * chip maker's or the TV maker's own, which is where a wrong guess costs a TV its inputs.
+     */
+    static final Pattern PORTABLE = Pattern.compile("^(tv\\.anoki\\..+|tv\\.alphonso\\..+|com\\.samba\\..+|com\\.inscape\\..+"
+            + "|com\\.google\\.android\\.(feedback|partnersetup|videos))$");
+
+    /**
+     * Lists of TVs like this one, closest first: the same brand and the same maker named in the list (a Konka-built
+     * Vu and the Vu VIBE TV, also built by Konka), then the same brand or the same maker. Empty when nothing is close.
+     */
+    static List<TvList> similar(List<TvList> all, String brand, String maker, String model) {
+        String who = (brand + " " + maker + " " + model).toLowerCase(Locale.ROOT);
+        String mk = maker == null ? "" : maker.trim().toLowerCase(Locale.ROOT);
+        List<TvList> best = new ArrayList<>(), next = new ArrayList<>();
+        for (TvList l : all) {
+            boolean sameBrand = !l.brand.isEmpty() && word(who, l.brand.toLowerCase(Locale.ROOT));
+            boolean sameMaker = mk.length() >= 3 && (word(l.tv.toLowerCase(Locale.ROOT), mk) || l.brand.equalsIgnoreCase(mk));
+            if (sameBrand && sameMaker) best.add(l);
+            else if (sameBrand || sameMaker) next.add(l);
+        }
+        best.addAll(next);
+        return best;
+    }
+
+    /** From a similar TV's list: only the PORTABLE apps that are on this TV, switched on and safe; none ticked to start. */
+    static List<Item> planSimilar(Context ctx, TvList list) {
+        List<Item> out = new ArrayList<>();
+        for (Item i : plan(ctx, list)) {
+            if (!PORTABLE.matcher(i.pkg).matches()) continue;
+            i.on = false;
+            out.add(i);
+        }
+        return out;
+    }
+
+    /** The first similar list that has anything to offer on this TV, or null. */
+    static TvList similarFor(Context ctx) {
+        for (TvList l : similar(load(ctx), Build.BRAND, Build.MANUFACTURER, Build.MODEL)) if (!planSimilar(ctx, l).isEmpty()) return l;
+        return null;
+    }
+
+    /** A similar TV's list was used here (the phone says so; it isn't a list tested on this TV). */
+    static void rememberSimilar(Context ctx, TvList l) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("similar", l.folder).apply();
+    }
+
     /** How many of the list's apps are on this TV and switched off already. */
     static int alreadyOff(Context ctx, TvList list) {
         PackageManager pm = ctx.getPackageManager();
@@ -263,7 +314,13 @@ final class Speedup {
             if (a != null) { apps.put(a); if (a.getBoolean("off")) off++; }
         }
         for (String pkg : ours) if (!listed.contains(pkg)) { JSONObject a = app(pm, pkg, "", ours); if (a != null) apps.put(a); }
-        return new JSONObject().put("tv", list == null ? "" : list.tv).put("confirmed", list != null && list.folder.equals(chosen))
+        String similar = "";
+        if (list == null) {
+            String sf = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("similar", "");
+            for (TvList l : all) if (l.folder.equals(sf)) similar = l.tv;
+            if (similar.isEmpty()) { TvList s = similarFor(ctx); if (s != null) similar = s.tv; }
+        }
+        return new JSONObject().put("tv", list == null ? "" : list.tv).put("similar", similar).put("confirmed", list != null && list.folder.equals(chosen))
                 .put("apps", apps).put("off", off).put("byDen", ours.size())
                 .put("model", Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
     }

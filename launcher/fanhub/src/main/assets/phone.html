@@ -1434,10 +1434,12 @@
   }
   async function loadSpeedup() {
     const r = (await api('/api/speedup')).json; if (!r || !r.apps) return;
-    $('spSum').textContent = r.tv ? r.off + ' of ' + r.apps.length + ' switched off' : 'No tested list for this TV';
+    $('spSum').textContent = r.tv ? r.off + ' of ' + r.apps.length + ' switched off' : r.byDen ? r.byDen + ' switched off from a similar TV\'s list' : r.similar ? 'No tested list · a similar TV\'s list can help' : 'No tested list for this TV';
     $('spText').textContent = r.tv
       ? 'cleanyourtv\'s list for ' + r.tv + (r.confirmed ? '' : ' (not confirmed on the TV yet)') + '. ' + (r.byDen ? r.byDen + ' switched off by den-tv. ' : 'den-tv hasn\'t switched any off. ') + 'Off means it no longer runs; it comes back with Settings → Apps or from the TV.'
-      : 'This TV (' + r.model + ') has no list tested on it yet, so nothing has been switched off. Google\'s home screen being off is already the biggest saving.';
+      : 'This TV (' + r.model + ') has no list tested on it yet. Google\'s home screen being off is already the biggest saving.'
+        + (r.similar ? ' The closest tested TV is ' + r.similar + ': Speed up on the TV can offer the parts of its list that are the same on every Android TV (trackers, Google feedback, Play Movies), none ticked until you choose.' : '')
+        + (r.byDen ? ' ' + r.byDen + ' switched off by den-tv; Speed up on the TV switches them back on.' : '');
     const box = $('spList'); box.innerHTML = '';
     r.apps.forEach((a) => { const d = el('div', 'approw'); d.appendChild(el('span', null, a.label)); d.appendChild(el('small', null, (a.off ? 'Off' : 'On') + (a.byDen ? ' · by den-tv' : '') + (a.note ? ' · ' + a.note : ''))); box.appendChild(d); });
   }

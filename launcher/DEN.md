@@ -199,6 +199,10 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   (`tools/watchers/sprites.js`), the snake is drawn in code. All of it is code-drawn fan art.
 - **Readable text.** A soft shade behind Home's clock and panel, shadows under its text, and hero titles in the
   wallpapers with a dark glow and outline. Tweak → Text contrast: Normal, Strong or Off.
+- **A similar TV's list.** A TV with no tested list (say a Konka-built Vu 4K, board keoneae) can use the closest one
+  (same brand and maker first, e.g. the Konka-built Vu VIBE TV), but only its parts that are the same on every Android
+  TV (`Speedup.PORTABLE`: viewing trackers, Google feedback and partner setup, Play Movies), never the chip's or the
+  maker's own and never the Assistant. None start ticked; the same screen switches them back on.
 - **Speed-up status** (phone: TV → Speed up): this TV's tested list with each app On or Off, and a button that
   opens Speed up on the TV.
 - **Voice assistant** (phone: Remote → Voice assistant, off at first). Home speaks with Android's text-to-speech

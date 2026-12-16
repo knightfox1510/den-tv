@@ -11,6 +11,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -38,7 +39,7 @@ public final class HomeSetupActivity extends Activity {
     /** Opened from the phone's "Speed up on the TV": straight to this TV's list. */
     static final String EXTRA_SPEED = "speed";
     private static final String PREFS = "home_setup", SKIP = "skip";
-    private enum Step { NO_LAUNCHER, IS_HOME, INTRO, ASK_HELPER, ASK_DREAM, CHOOSE_TV, SPEED, PICK, NO_LIST, ALL_OFF, DEBUG, CONNECTING, ALLOW, WORKING, DONE, FAILED }
+    private enum Step { NO_LAUNCHER, IS_HOME, INTRO, ASK_HELPER, ASK_DREAM, CHOOSE_TV, SPEED, PICK, NO_LIST, SIMILAR, ALL_OFF, DEBUG, CONNECTING, ALLOW, WORKING, DONE, FAILED }
     /** What the connection is for: making den-tv Home, giving Home back, only speeding up, or undoing the speed-up. */
     private enum Mode { MAKE, GIVE_BACK, SPEED, RESTORE }
 
@@ -51,6 +52,7 @@ public final class HomeSetupActivity extends Activity {
     private Mode mode = Mode.MAKE;
     private List<Speedup.TvList> candidates = new ArrayList<>();
     private Speedup.TvList tvList;
+    private boolean similarList;   // tvList is a similar TV's, not one tested on this TV
     private List<Speedup.Item> items = new ArrayList<>();
     private String error = "";
     private static volatile boolean running;
@@ -287,7 +289,30 @@ public final class HomeSetupActivity extends Activity {
                         + " the wrong one can cost a TV its HDMI inputs or its Settings. Switching Google's home screen off is"
                         + " already the biggest saving. (Tested TVs are added at github.com/Gathin23/cleanyourtv.)"));
                 buttons.addView(button(mode == Mode.SPEED ? "Close" : "Carry on", () -> { items.clear(); if (mode == Mode.SPEED) finish(); else go(Step.DEBUG); }));
+                {
+                    Speedup.TvList near = Speedup.similarFor(this);
+                    if (near != null) buttons.addView(button("Try a similar TV's list", () -> {
+                        tvList = near;
+                        similarList = true;
+                        items = Speedup.planSimilar(this, near);
+                        go(Step.SIMILAR);
+                    }));
+                }
                 break;
+            case SIMILAR: {
+                int picked = 0;
+                for (Speedup.Item i : items) if (i.on) picked++;
+                col.addView(text("Try a similar TV's list?", 44, Color.WHITE, true));
+                col.addView(body("No list is tested on this TV (" + Build.MANUFACTURER + " " + Build.MODEL + "). The closest is "
+                        + tvList.tv + ". Only the parts that are the same on every Android TV are offered: viewing trackers,"
+                        + " Google's feedback and partner setup, Play Movies. Nothing of the chip's or the maker's own, and never the"
+                        + " Assistant. None are ticked: choose the ones you want. They're switched off, not removed; this screen or"
+                        + " Settings → Apps switches them back on."));
+                buttons.addView(button("No, thanks", () -> { items.clear(); similarList = false; if (mode == Mode.SPEED) finish(); else go(Step.DEBUG); }));
+                buttons.addView(button("Choose (" + items.size() + ")", () -> go(Step.PICK)));
+                if (picked > 0) buttons.addView(button("Switch off " + picked, () -> { Speedup.rememberSimilar(this, tvList); afterSpeedup(); }));
+                break;
+            }
             case ALL_OFF: {
                 int off = Speedup.alreadyOff(this, tvList);
                 col.addView(text("This TV is already sped up", 44, Color.WHITE, true));
@@ -371,6 +396,7 @@ public final class HomeSetupActivity extends Activity {
 
     private void pickList(Speedup.TvList l) {
         tvList = l;
+        similarList = false;
         Speedup.rememberTv(this, l);
         items = Speedup.plan(this, l);
         // A tested list with nothing left to offer: its apps are already off (cleanyourtv's own setup, or an earlier run).
@@ -392,10 +418,11 @@ public final class HomeSetupActivity extends Activity {
     /** Every app on the list with a tick box: tiled apps and "by choice" ones start unticked. */
     private void pickList(LinearLayout col) {
         col.addView(text("Pick what to switch off", 36, Color.WHITE, true));
-        col.addView(body("Ticked apps are switched off. Apps with a tile of their own start unticked: tick them only if you never use them."));
+        col.addView(body(similarList ? "Ticked apps are switched off. From a similar TV's list, so none start ticked: tick only what you're sure of."
+                : "Ticked apps are switched off. Apps with a tile of their own start unticked: tick them only if you never use them."));
         LinearLayout top = new LinearLayout(this);
         top.setPadding(0, Math.round(12 * dp), 0, Math.round(12 * dp));
-        top.addView(button("Done", () -> go(Step.SPEED)));
+        top.addView(button("Done", () -> go(similarList ? Step.SIMILAR : Step.SPEED)));
         col.addView(top);
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         LinearLayout rows = new LinearLayout(this);
@@ -480,6 +507,7 @@ public final class HomeSetupActivity extends Activity {
         tvList = l;
         items = list;
         candidates = java.util.Arrays.asList(l, l);
+        similarList = "SIMILAR".equals(name);
         step = Step.valueOf(name);
         show();
     }
