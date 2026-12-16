@@ -155,6 +155,17 @@ public class JarvisTest {
         assertEquals(0, out.getJSONArray("night").length());
     }
 
+    @Test public void geminiVoices() throws Exception {
+        assertTrue(GeminiVoice.known("Charon"));
+        assertTrue(!GeminiVoice.known("../etc"));
+        assertTrue(GeminiVoice.prompt("Hello", "en-IN").contains("Indian English"));
+        assertTrue(GeminiVoice.prompt("नमस्ते", "hi-IN").contains("Hindi"));
+        String b64 = android.util.Base64.encodeToString(new byte[]{1, 2, 3, 4}, android.util.Base64.NO_WRAP);
+        JSONObject r = new JSONObject().put("candidates", new JSONArray().put(new JSONObject().put("content", new JSONObject()
+                .put("parts", new JSONArray().put(new JSONObject().put("inlineData", new JSONObject().put("mimeType", "audio/L16;rate=24000").put("data", b64)))))));
+        assertEquals(4, GeminiVoice.pcm(r).length);
+    }
+
     @Test public void micLevels() {
         assertEquals(0, MicTest.level(0));
         assertEquals(100, MicTest.level(32768.0 * 32768));

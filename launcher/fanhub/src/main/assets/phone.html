@@ -1264,9 +1264,13 @@
     const r = (await api('/api/assistant', { voices: lang })).json;
     if (r.starting && (tries || 0) < 5) { box.innerHTML = '<p class="hint">Starting the TV\'s voice…</p>'; setTimeout(() => vaVoices((tries || 0) + 1), 1500); return; }
     box.innerHTML = '';
-    const list = r.voices || [];
-    if (!list.length) { box.appendChild(el('p', 'hint', 'The TV has no voice for this language yet. Press More voices, choose the speech engine\'s settings, and install it.')); return; }
-    list.forEach((v) => {
+    const gem = r.gemini || [], own = r.voices || [];
+    if (gem.length) box.appendChild(el('p', 'hint', 'Gemini voices: natural, male and female, in an Indian English accent (or Hindi). They use your Gemini key and the internet; without them the TV\'s own voice speaks. The first time a line is said takes a second; after that it\'s instant.'));
+    else box.appendChild(el('p', 'hint', 'Add a Gemini key (TV → Keys and live data) for natural male and female Gemini voices.'));
+    const list = gem.concat(own);
+    if (!own.length) box.appendChild(el('p', 'hint', 'The TV itself has no voice for this language yet. More voices opens its speech settings.'));
+    list.forEach((v, i) => {
+      if (i === gem.length && gem.length) box.appendChild(el('p', 'hint', 'The TV\'s own voices:'));
       const row = el('div', 'rk'); const t = el('div');
       t.appendChild(el('b', null, (v.name === r.chosen ? '✓ ' : '') + v.label)); t.appendChild(el('small', null, v.name + (v.installed ? '' : ' · downloads when first used')));
       const hear = el('button', 'ghost', 'Hear'); hear.style.cssText = 'flex:none;width:auto;margin:0 6px 0 0';

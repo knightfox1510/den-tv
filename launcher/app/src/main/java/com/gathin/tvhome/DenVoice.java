@@ -427,6 +427,7 @@ final class DenVoice {
         tts.setLanguage(ok >= TextToSpeech.LANG_AVAILABLE ? loc : Locale.forLanguageTag("en-IN"));
         // The chosen voice (or the one being tried), when it speaks this line's language.
         String want = tryVoice != null && !tryVoice.isEmpty() ? tryVoice : prefs(app).getString(VOICE, "");
+        if (want.startsWith("gemini:")) { speakGemini(app, text, lang, want.substring(7)); return; }
         if (!want.isEmpty()) {
             try {
                 for (android.speech.tts.Voice v : tts.getVoices()) {
@@ -443,6 +444,109 @@ final class DenVoice {
         Bundle b = new Bundle();
         b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
         tts.speak(text, TextToSpeech.QUEUE_ADD, b, "den-" + SystemClock.uptimeMillis());
+    }
+
+    // ---- Gemini's voices (through the Fan Hub, which holds the key) ------------------------------------------------
+
+    private static final Uri FANHUB_VOICE = Uri.parse("content://tv.den.fanhub.voice");
+    private static final java.util.concurrent.ExecutorService geminiLine = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /**
+     * Says a line in one of Gemini's voices: the Fan Hub makes the sound (cached here, so a line said again plays at
+     * once), Home plays it at the voice's volume, and the reactor glows with how loud it is. With no key, no internet
+     * or an old Fan Hub, the TV's own voice says it instead.
+     */
+    private static void speakGemini(Context app, String text, String lang, String voice) {
+        geminiLine.execute(() -> {
+            byte[] pcm = cached(app, text, voice, lang);
+            int rate = 24_000;
+            if (pcm == null) {
+                try {
+                    Bundle extras = new Bundle();
+                    extras.putString("voice", voice);
+                    extras.putString("lang", lang);
+                    Bundle r = app.getContentResolver().call(FANHUB_VOICE, "tts", text, extras);
+                    if (r != null && r.getByteArray("pcm") != null) {
+                        pcm = r.getByteArray("pcm");
+                        rate = r.getInt("rate", 24_000);
+                        store(app, text, voice, lang, pcm);
+                    }
+                } catch (RuntimeException ignored) { }
+            }
+            if (pcm == null) {   // the TV's own voice instead
+                main.post(() -> { if (tts != null && ready) { setOwnVoice(lang); speakPlain(app, text); } });
+                return;
+            }
+            play(app, pcm, rate);
+        });
+    }
+
+    private static void setOwnVoice(String lang) {
+        Locale loc = Locale.forLanguageTag(lang);
+        tts.setLanguage(tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE ? loc : Locale.forLanguageTag("en-IN"));
+    }
+
+    private static void speakPlain(Context app, String text) {
+        volumeUp(app);
+        Bundle b = new Bundle();
+        b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+        tts.speak(text, TextToSpeech.QUEUE_ADD, b, "den-" + SystemClock.uptimeMillis());
+    }
+
+    private static java.io.File cacheFile(Context app, String text, String voice, String lang) {
+        java.io.File dir = new java.io.File(app.getCacheDir(), "voice");
+        if (!dir.isDirectory()) dir.mkdirs();
+        return new java.io.File(dir, Integer.toHexString((voice + "|" + lang + "|" + text).hashCode()) + ".pcm");
+    }
+
+    private static byte[] cached(Context app, String text, String voice, String lang) {
+        java.io.File f = cacheFile(app, text, voice, lang);
+        if (!f.isFile()) return null;
+        try { f.setLastModified(System.currentTimeMillis()); return java.nio.file.Files.readAllBytes(f.toPath()); }
+        catch (java.io.IOException | RuntimeException e) { return null; }
+    }
+
+    /** Keeps the newest 300 lines. */
+    private static void store(Context app, String text, String voice, String lang, byte[] pcm) {
+        try {
+            java.nio.file.Files.write(cacheFile(app, text, voice, lang).toPath(), pcm);
+            java.io.File[] all = new java.io.File(app.getCacheDir(), "voice").listFiles();
+            if (all != null && all.length > 300) {
+                java.util.Arrays.sort(all, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                for (int i = 0; i < all.length - 300; i++) all[i].delete();
+            }
+        } catch (java.io.IOException | RuntimeException ignored) { }
+    }
+
+    /** Plays 16-bit mono PCM, a twentieth of a second at a time, glowing with its loudness. */
+    private static void play(Context app, byte[] pcm, int rate) {
+        main.post(() -> volumeUp(app));
+        android.media.AudioTrack track = null;
+        try {
+            int min = android.media.AudioTrack.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+            track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(Math.max(min, rate / 5)).setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+            track.play();
+            speaking = true;
+            int chunk = rate / 20 * 2;
+            for (int off = 0; off < pcm.length; off += chunk) {
+                int n = Math.min(chunk, pcm.length - off) & ~1;
+                if (n <= 0) break;
+                double sum = 0;
+                for (int i = off; i + 1 < off + n; i += 2) { int v = (short) ((pcm[i] & 0xff) | (pcm[i + 1] << 8)); sum += (double) v * v; }
+                if (Math.sqrt(sum / (n / 2.0)) > 1200) wordAt = SystemClock.uptimeMillis();
+                track.write(pcm, off, n);
+            }
+            SystemClock.sleep(250);   // the last of it out of the buffer
+        } catch (RuntimeException ignored) {
+        } finally {
+            if (track != null) { try { track.stop(); } catch (RuntimeException ignored) { } track.release(); }
+            speaking = false;
+            main.post(() -> volumeBack(app));
+        }
     }
 
     private static UtteranceProgressListener progress(Context app) {

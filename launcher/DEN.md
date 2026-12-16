@@ -235,6 +235,11 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   and "WELCOME BACK" (under 2 s).
 - **The voice's voice** (phone: Voice assistant → Voice): the TV's own voices for the language, each to hear and
   pick; More voices opens the speech engine's settings to install one.
+- **Gemini voices** (phone: Voice assistant → Voice, with a Gemini key): natural male and female voices (Charon, Orus,
+  Iapetus, Algenib, Puck, Fenrir, Kore, Aoede) in an Indian English accent, or Hindi. Home asks the Fan Hub
+  (`VoiceProvider`, only for apps with den-tv's key; the key never leaves the Fan Hub), which has Gemini's speech
+  model say the line (`GeminiVoice`); Home plays it at the voice's volume, glows with its loudness, and keeps the last
+  300 lines so repeats are instant. With no key or no internet, the TV's own voice says it.
 - **App size** (phone: Tweak → Home → App size): normal, large (5 across) or extra large (4 across).
 - **Only your teams are live.** A live list's team counts only when it is yours: "Mumbai Indians" isn't the domestic
   "Mumbai", and "India" isn't "India A", "India Women", "India U19" or "India Legends" (`FanHub.same`); and a match

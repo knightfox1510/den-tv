@@ -68,6 +68,12 @@
             android:authorities="tv.den.fanhub.games"
             android:exported="true" />
 
+        <!-- Gemini's voices for den-tv's voice assistant; only an app with den-tv's key may ask (VoiceProvider). -->
+        <provider
+            android:name=".VoiceProvider"
+            android:authorities="tv.den.fanhub.voice"
+            android:exported="true" />
+
         <!-- Screen time per app for the den-tv launcher's tile badges; only an app with den-tv's key may read it. -->
         <provider
             android:name=".StatsProvider"

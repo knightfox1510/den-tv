@@ -330,9 +330,17 @@ final class Jarvis {
     static JSONObject voices(Context ctx, String lang) throws JSONException {
         try {
             Bundle b = ctx.getContentResolver().call(Uri.parse(L), "voices", lang, null);
-            if (b != null && b.getString("json") != null) return new JSONObject(b.getString("json"));
+            if (b != null && b.getString("json") != null) return new JSONObject(b.getString("json")).put("gemini", geminiVoices(ctx));
         } catch (RuntimeException ignored) { }
         return new JSONObject().put("voices", new JSONArray()).put("error", "Update den-tv to pick a voice.");
+    }
+
+    /** Gemini's voices, offered when there's a key: {name "gemini:Charon", label}. */
+    static JSONArray geminiVoices(Context ctx) throws JSONException {
+        JSONArray out = new JSONArray();
+        if (Store.geminiKey(ctx).isEmpty()) return out;
+        for (String[] v : GeminiVoice.VOICES) out.put(new JSONObject().put("name", "gemini:" + v[0]).put("label", v[0] + " · " + v[1]).put("installed", true).put("network", true));
+        return out;
     }
 
     /** Says a sample in one voice. */
