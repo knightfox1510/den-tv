@@ -82,7 +82,7 @@ final class DenVoice {
         Context app = ctx.getApplicationContext();
         main.postDelayed(() -> new Thread(() -> {
             String match = matchLine(app, System.currentTimeMillis());
-            String line = pick(app, "wake") + (match.isEmpty() ? "" : " " + match);
+            String line = fill(pick(app, "wake"), app, "", 0) + (match.isEmpty() ? "" : " " + match);
             main.post(() -> say(app, line, "", "wake"));
         }).start(), 1800);
     }
@@ -280,8 +280,11 @@ final class DenVoice {
 
     static String matchSentence(String top, String word, long start, long end, int live, long now, boolean hindi) {
         if (top == null || top.isEmpty() || end <= now) return "";
-        String what = top.replace(" v ", " versus ").replace(" vs ", " versus ");
-        if (GameDay.live(word, start, end, live, now)) return hindi ? what + " अभी लाइव है।" : what + " is live right now.";
+        String what = spoken(top);
+        if (GameDay.live(word, start, end, live, now)) {
+            boolean score = top.matches(".*\\d+/\\d+.*");
+            return hindi ? what + (score ? "।" : " अभी लाइव है।") : score ? "Live score: " + what + "." : what + " is live right now.";
+        }
         if ("New episode".equals(word) && now >= start) return hindi ? top + " का नया एपिसोड आ गया है।" : "A new episode of " + top + " is out.";
         if (now < start && start - now < 6 * 3600_000L && (GameDay.match(word) || word == null || word.isEmpty())) {
             Calendar c = Calendar.getInstance();
@@ -292,6 +295,12 @@ final class DenVoice {
             return hindi ? what + " " + at + " बजे शुरू होगा।" : mins < 60 ? what + " starts in " + Math.max(1, mins) + " minutes." : what + " starts at " + at + ".";
         }
         return "";
+    }
+
+    /** A Fan Hub line as it sounds: "v" as versus, "144/3 (30)" as "144 for 3 after 30 overs". */
+    static String spoken(String top) {
+        return top.replace(" v ", " versus ").replace(" vs ", " versus ")
+                .replaceAll("(\\d+)/(\\d+)", "$1 for $2").replaceAll("\\((\\d+(\\.\\d)?)\\)", "after $1 overs").replaceAll("\\s{2,}", " ").trim();
     }
 
     // ---- night and volume ---------------------------------------------------------------------------------------
@@ -323,8 +332,10 @@ final class DenVoice {
     // ---- speaking -----------------------------------------------------------------------------------------------
 
     /** kind: wake, open, back, night, reply or test. At night with "silent", only replies and tests are said. */
-    static void say(Context ctx, String text, String language, String kind) {
-        if (text == null || text.trim().isEmpty()) return;
+    static void say(Context ctx, String raw, String language, String kind) {
+        // Never read a placeholder out ("{name}"): whatever wasn't filled in is dropped.
+        final String text = raw == null ? null : raw.replaceAll("\\{[^}]{0,12}\\}", "").replaceAll(" +([,.!?])", "$1").replaceAll("\\s{2,}", " ").replaceAll("^[,. ]+", "").trim();
+        if (text == null || text.isEmpty()) return;
         Context app = ctx.getApplicationContext();
         boolean asked = "reply".equals(kind) || "test".equals(kind);
         if (!asked && !on(app)) return;

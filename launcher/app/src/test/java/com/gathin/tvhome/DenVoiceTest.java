@@ -71,6 +71,13 @@ public class DenVoiceTest {
         assertEquals("", DenVoice.matchSentence("Old match", "Kick-off", now - 9_000_000, now - 1, 0, now, false));
     }
 
+    @Test public void scoresAreSpokenPlainly() {
+        assertEquals("JAK 144 for 3 after 30 overs", DenVoice.spoken("JAK 144/3 (30)"));
+        assertEquals("India versus Sri Lanka · ODI", DenVoice.spoken("India v Sri Lanka · ODI"));
+        long now = 1_000_000_000_000L;
+        assertEquals("Live score: JAK 144 for 3 after 30 overs.", DenVoice.matchSentence("JAK 144/3 (30)", "First ball", now - 60_000, now + 3_600_000, 1, now, false));
+    }
+
     @Test public void everyPoolHasLinesAndKnownPlaceholders() {
         for (Map.Entry<String, List<String>> e : DenVoiceLines.POOLS.entrySet()) {
             assertFalse(e.getKey(), e.getValue().isEmpty());
