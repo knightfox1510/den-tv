@@ -40,16 +40,15 @@ final class DenHoloView extends FrameLayout {
     private final float[][] specks = new float[42][3];
     private final long start = SystemClock.uptimeMillis();
     private final Typeface mono, light, bold;
-    private String nextTop = "", nextSub = "";
-    private boolean live;
+    private java.util.List<String[]> turns = new java.util.ArrayList<>();   // {title, when, live}
     long frozenAt = -1;   // tests draw one moment
 
     private final Runnable read = new Runnable() {
         @Override public void run() {
             Context ctx = getContext();
             new Thread(() -> {
-                String[] n = next(ctx, System.currentTimeMillis());
-                post(() -> { nextTop = n[0]; nextSub = n[1]; live = "1".equals(n[2]); invalidate(); });
+                java.util.List<String[]> n = next(ctx, System.currentTimeMillis());
+                post(() -> { turns = n; invalidate(); });
             }).start();
             postDelayed(this, 60_000);
         }
@@ -67,6 +66,8 @@ final class DenHoloView extends FrameLayout {
         DenHoloView v = new DenHoloView(a, look.clock, accent, motion && !DenSettings.calm(a));
         root.addView(v, index, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         block.setAlpha(0f);   // see-through, not gone: it keeps its room, so the row stays where it was (Home sets its visibility itself)
+        // Home's title shelf (the match panel over the row) would sit on the reactor: the glass panel shows it instead.
+        for (int id : new int[]{R.id.hero, R.id.heroScrim}) { View h = a.findViewById(id); if (h != null) h.setVisibility(View.GONE); }
         return v;
     }
 
@@ -204,20 +205,31 @@ final class DenHoloView extends FrameLayout {
         t.setTextAlign(Paint.Align.LEFT);
     }
 
-    /** The glass panels: what's next, and the voice. */
+    /** The glass panels: what's next (taking turns every 8 seconds when there's more than one), and the voice. */
     private void panels(Canvas c) {
         Context ctx = getContext();
         float x = 1110, w = 700;
+        long el = frozenAt >= 0 ? frozenAt : SystemClock.uptimeMillis() - start;
+        String[] now = turns.isEmpty() ? null : turns.get((int) ((el / 8000) % turns.size()));
+        boolean live = now != null && "1".equals(now[2]);
         glass(c, x, 250, w, 150);
         label(c, live ? "● LIVE" : "UP NEXT", x + 28, 290, live ? 0xffff5a5a : accent);
+        if (turns.size() > 1) {   // which of them, as dots
+            p.setStyle(Paint.Style.FILL);
+            int at = (int) ((el / 8000) % turns.size());
+            for (int i = 0; i < turns.size(); i++) {
+                p.setColor(i == at ? accent : 0x55ffffff);
+                c.drawCircle(x + w - 40 - (turns.size() - 1 - i) * 18, 283, 5, p);
+            }
+        }
         t.setTypeface(bold);
         t.setTextSize(38);
         t.setColor(Color.WHITE);
-        c.drawText(fit(nextTop.isEmpty() ? "Nothing on today" : nextTop, w - 56, t), x + 28, 340, t);
+        c.drawText(fit(now == null ? "Nothing on today" : now[0], w - 56, t), x + 28, 340, t);
         t.setTypeface(light);
         t.setTextSize(24);
         t.setColor(0xccffffff);
-        c.drawText(fit(nextTop.isEmpty() ? "Add your teams and shows on the phone" : nextSub, w - 56, t), x + 28, 378, t);
+        c.drawText(fit(now == null ? "Add your teams and shows on the phone" : now[1], w - 56, t), x + 28, 378, t);
 
         boolean on = DenVoice.on(ctx);
         String vname = DenVoice.prefs(ctx).getString(DenVoice.NAME, "");
@@ -273,23 +285,32 @@ final class DenHoloView extends FrameLayout {
         return out + "…";
     }
 
-    /** The first match or episode still to come or on now: {title, when, live "1"/"0"}. */
-    static String[] next(Context ctx, long now) {
+    /**
+     * The matches and episodes still to come or on now, live ones first: {title, line, live "1"/"0"}. The title is the
+     * fixture ("India v Sri Lanka · ODI") where the Fan Hub gives one, and the line the score or when it starts.
+     */
+    static java.util.List<String[]> next(Context ctx, long now) {
+        java.util.List<String[]> live = new java.util.ArrayList<>(), later = new java.util.ArrayList<>();
         try (Cursor c = ctx.getContentResolver().query(TURNS, null, null, null, null)) {
-            if (c == null) return new String[]{"", "", "0"};
+            if (c == null) return live;
             int top = c.getColumnIndex("top_line"), word = c.getColumnIndex("word"), start = c.getColumnIndex("start_ms"),
-                    end = c.getColumnIndex("end_ms"), liveCol = c.getColumnIndex("live");
+                    end = c.getColumnIndex("end_ms"), liveCol = c.getColumnIndex("live"), cal = c.getColumnIndex("calendar");
             while (c.moveToNext()) {
-                String title = c.getString(top);
+                String line = c.getString(top), fixture = cal < 0 ? "" : c.getString(cal);
                 long st = c.getLong(start), en = c.getLong(end);
-                if (title == null || title.isEmpty() || en <= now) continue;
+                if (line == null || line.isEmpty() || en <= now) continue;
                 String w = word < 0 ? "" : c.getString(word);
                 boolean isLive = GameDay.live(w, st, en, liveCol < 0 ? -1 : c.getInt(liveCol), now);
-                String when = isLive ? "Live now" : now < st ? GameDay.in(st - now).replace("in ", "In ") + "  ·  "
-                        + DateFormat.getTimeFormat(ctx).format(new java.util.Date(st)) : "Started " + DateFormat.getTimeFormat(ctx).format(new java.util.Date(st));
-                return new String[]{title, when, isLive ? "1" : "0"};
+                String when = isLive ? line : now < st ? GameDay.in(st - now).replace("in ", "In ") + "  ·  " + DateFormat.getTimeFormat(ctx).format(new java.util.Date(st))
+                        : "Started " + DateFormat.getTimeFormat(ctx).format(new java.util.Date(st));
+                boolean hasFixture = fixture != null && !fixture.trim().isEmpty();
+                String title = hasFixture ? fixture.trim() : line;
+                if (!hasFixture && !isLive && now >= st) when = w == null || w.isEmpty() ? when : w;
+                (isLive ? live : later).add(new String[]{title, hasFixture || !isLive ? when : "Live now", isLive ? "1" : "0"});
+                if (live.size() + later.size() >= 5) break;
             }
         } catch (RuntimeException ignored) { }
-        return new String[]{"", "", "0"};
+        live.addAll(later);
+        return live;
     }
 }

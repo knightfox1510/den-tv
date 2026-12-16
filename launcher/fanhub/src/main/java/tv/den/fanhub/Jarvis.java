@@ -78,69 +78,131 @@ final class Jarvis {
 
     private static JSONObject act(String what) throws JSONException { return new JSONObject().put("do", what); }
 
-    /** A plan {say, actions, lang} from the rules, or null when the sentence needs Gemini. */
+    private static final String DIRS = "(up|down|left|right|upar|neeche|niche|daaye|baaye|dayen|bayen|aage|peeche)";
+
+    private static String dir(String w) {
+        switch (w) {
+            case "up": case "upar": return "up";
+            case "down": case "neeche": case "niche": return "down";
+            case "left": case "baaye": case "bayen": case "peeche": return "left";
+            default: return "right";   // right, daaye, dayen, aage
+        }
+    }
+
+    private static boolean hindi(String t) {
+        return has(t, "kholo", "chalao", "lagao", "badhao", "kam", "karo", "band", "dikhao", "awaaz", "aawaz", "awaz", "peeche", "piche", "upar",
+                "neeche", "niche", "shubh", "ratri", "kitna", "kya", "baje", "bajao", "pe", "par", "ruko", "roko", "bas", "jao", "chalo", "daaye", "baaye", "aage", "wapas", "vapas");
+    }
+
+    /**
+     * A plan {say, actions, lang} from the rules, or null when the sentence needs Gemini. Covers what people say to a
+     * TV most: moving (once, n times, or "keep scrolling" until "stop"), OK ("play this", "select that"), Back and Home,
+     * volume, play/pause/skip/rewind, opening apps, searching (in the app that's open, or a named one), inputs,
+     * Settings, sleep timers, goodnight, the score, the time and what's on.
+     */
     static JSONObject rules(String raw, String name) throws JSONException {
         String t = clean(raw, name);
         if (t.isEmpty()) return null;
-        boolean hindi = has(t, "kholo", "chalao", "lagao", "badhao", "kam", "karo", "band", "dikhao", "awaaz", "aawaz", "awaz", "peeche", "piche", "upar", "neeche", "niche", "shubh", "ratri", "kitna", "kya", "baje", "bajaa", "pe", "par");
-        String lang = hindi ? "hi-IN" : "";
+        String lang = hindi(t) ? "hi-IN" : "";
         JSONArray a = new JSONArray();
-        String say = "";
         int n = number(t, 1);
+        Matcher m;
 
-        if (t.matches("(good ?night|shubh ratri|shubhratri|so jao|sleep well)( .*)?")) {
-            a.put(act("goodnight"));
-        } else if (MINUTES.matcher(t).find() && has(t, "sleep", "off", "turn", "switch", "band", "timer", "bandh")) {
-            Matcher m = MINUTES.matcher(t);
-            m.find();
+        JSONObject early = search(t);   // "search the sound of music" is a search, not the volume
+        if (early != null) a.put(early);
+        else if (t.matches("(good ?night|shubh ratri|shubhratri|so jao|sleep well)( .*)?")) a.put(act("goodnight"));
+        // Stop: a scroll that is running, or what's playing.
+        else if (t.matches("(stop|stop it|stop scrolling|ruko|ruk jao|bas|enough|that's enough|hold on|wait)")) a.put(act("stop"));
+        else if (t.matches("(cancel|stop|turn off) (the )?(sleep )?timer|timer (cancel|band) karo")) a.put(act("timer").put("minutes", 0));
+        else if ((m = Pattern.compile("(\\d{1,3})\\s*(hour|hours|hr|hrs|ghante|ghanta)").matcher(t)).find() && has(t, "sleep", "off", "turn", "switch", "band", "timer", "bandh"))
+            a.put(act("timer").put("minutes", Math.min(240, Integer.parseInt(m.group(1)) * 60)));
+        else if ((m = MINUTES.matcher(t)).find() && has(t, "sleep", "off", "turn", "switch", "band", "timer", "bandh"))
             a.put(act("timer").put("minutes", Math.min(240, Integer.parseInt(m.group(1)))));
-        } else if (t.matches("(go to )?sleep|(turn|switch) (the )?(tv )?off|(turn|switch) off( the)?( tv)?|(tv )?band karo|tv bandh karo|power off")) {
+        else if (t.matches("(go to )?sleep|(turn|switch) (the )?(tv |screen )?off|(turn|switch) off( the)?( tv| screen)?|(tv )?band karo|tv bandh karo|power off|screen off"))
             a.put(act("sleep"));
-        } else if (has(t, "volume", "awaaz", "aawaz", "awaz", "sound", "louder", "quieter", "mute", "unmute", "chup")) {
-            if (has(t, "mute", "unmute", "chup", "silent")) a.put(act("volume").put("how", "mute"));
-            else if (t.matches(".*(volume|awaaz|aawaz|awaz|sound)( to| at| ko| set to| pe| par)? \\d{1,3}.*") && !has(t, "up", "down", "badhao", "kam")) a.put(act("volume").put("how", "set").put("value", n));
+        // Keep scrolling (until "stop"), faster or slower.
+        else if ((m = Pattern.compile("^(keep |continue |start )?(scrolling|scroll|going|moving|move|go)( " + DIRS + ")?( slowly| fast| quickly)?$").matcher(t)).find()
+                && (m.group(1) != null || t.startsWith("scroll") || t.contains("scrolling")))
+            a.put(act("scroll").put("dir", m.group(4) == null ? "right" : dir(m.group(4))).put("ms", t.endsWith("slowly") ? 1200 : t.endsWith("fast") || t.endsWith("quickly") ? 350 : 700));
+        else if ((m = Pattern.compile("^(keep )?(scrolling|scroll|going|moving) " + DIRS + "( slowly| fast| quickly)?$").matcher(t)).find())
+            a.put(act("scroll").put("dir", dir(m.group(3))).put("ms", t.endsWith("slowly") ? 1200 : t.endsWith("fast") || t.endsWith("quickly") ? 350 : 700));
+        else if ((m = Pattern.compile("^" + DIRS + " (chalte raho|karte raho|jaate raho)$").matcher(t)).find())
+            a.put(act("scroll").put("dir", dir(m.group(1))).put("ms", 700));
+        else if (t.matches("(faster|speed up|quicker|tez)")) a.put(act("scroll_speed").put("ms", 350));
+        else if (t.matches("(slower|slow down|dheere|slowly)")) a.put(act("scroll_speed").put("ms", 1200));
+        // Volume.
+        else if (has(t, "volume", "awaaz", "aawaz", "awaz", "sound", "louder", "quieter", "mute", "unmute", "chup", "silent")) {
+            if (has(t, "unmute") || t.matches(".*(sound|awaaz|aawaz|awaz) (on|wapas|chalu).*")) a.put(act("volume").put("how", "unmute"));
+            else if (has(t, "mute", "chup", "silent")) a.put(act("volume").put("how", "mute"));
+            else if (has(t, "max", "maximum", "full", "poora", "pura")) a.put(act("volume").put("how", "set").put("value", 100));
+            else if (has(t, "half", "aadha", "aadhi")) a.put(act("volume").put("how", "half"));
+            else if (t.matches(".*(volume|awaaz|aawaz|awaz|sound)( to| at| ko| set to| pe| par)? \\d{1,3}.*") && !has(t, "up", "down", "badhao", "kam", "by", "increase", "decrease"))
+                a.put(act("volume").put("how", "set").put("value", n));
             else if (has(t, "down", "lower", "less", "decrease", "kam", "quieter", "dheere", "dheema", "reduce")) a.put(act("volume").put("how", "down").put("steps", Math.min(20, n == 1 ? 2 : n)));
             else a.put(act("volume").put("how", "up").put("steps", Math.min(20, n == 1 ? 2 : n)));
-        } else if (t.matches("(go |move |press |scroll )?(up|down|left|right|upar|neeche|niche|daaye|baaye|dayen|bayen)( \\w+)*") && t.split(" ").length <= 5
-                && !has(t, "volume", "open", "search")) {
-            String dir = has(t, "up", "upar") ? "up" : has(t, "down", "neeche", "niche") ? "down" : has(t, "left", "baaye", "bayen") ? "left" : "right";
-            a.put(act("key").put("key", dir).put("times", Math.min(20, n)));
-        } else if (t.matches("(press |hit )?(ok|okay|select|enter|choose|click)( it| this| that)?")) {
+        }
+        // OK: "play this", "open that", "select".
+        else if (t.matches("(press |hit |click )?(ok|okay|select|enter|choose|click)( it| this| that)?|(play|open|start|watch|choose|select) (this|that|it|this one|that one)|(ise|isko|yeh|ye) (chalao|kholo|lagao|dekho)|ok dabao"))
             a.put(act("key").put("key", "ok"));
-        } else if (t.matches("(go )?back|peeche|piche|wapas|vapas|go back|back jao|peeche jao")) {
-            a.put(act("key").put("key", "back"));
-        } else if (t.matches("(go )?(to )?home( screen)?|home jao|home par jao|go home")) {
+        // Back and Home.
+        else if (t.matches("(go |take me )?(back )?(to )?(the )?home( screen| page)?|home (jao|par jao|pe jao|screen)|go home|main screen"))
             a.put(act("key").put("key", "home"));
-        } else if (t.matches("(pause|resume|play|stop|ruko|roko|chalu karo)( it| this| the video| the show| video)?")) {
-            a.put(act("media").put("key", t.startsWith("pause") || t.startsWith("stop") || t.startsWith("ruko") || t.startsWith("roko") ? "pause" : "play"));
-        } else if (t.matches("(next|skip)( episode| video| song| one)?")) {
-            a.put(act("media").put("key", "next"));
-        } else if (t.matches("(previous|last)( episode| video| song| one)?")) {
-            a.put(act("media").put("key", "previous"));
-        } else if (t.matches("(rewind|go back \\d+ seconds|back \\d+ seconds)( .*)?")) {
-            a.put(act("media").put("key", "rewind"));
-        } else if (t.matches("(fast forward|forward|skip ahead)( .*)?")) {
-            a.put(act("media").put("key", "forward"));
-        } else if (has(t, "score", "scores", "kitna hua", "kya score")) {
-            a.put(act("score"));
-        } else if (t.matches("what('s| is) the time|time kya hai|kitne baje( hai)?|what time is it|time")) {
-            a.put(act("time"));
-        } else {
-            JSONObject s = search(t);
-            if (s != null) a.put(s);
-            else {
+        else if (t.matches("(go )?back( \\w+)?|peeche jao|wapas jao|vapas jao|back jao|wapas|vapas|go back (twice|\\d+ times)|previous screen"))
+            a.put(act("key").put("key", "back").put("times", Math.min(5, t.contains("twice") ? 2 : n)));
+        // Page up/down, start and end of a row.
+        else if (t.matches("page (up|down)|(scroll )?(a )?page (up|down)"))
+            a.put(act("key").put("key", t.contains("up") ? "up" : "down").put("times", 5));
+        else if (t.matches("(go to )?(the )?(start|beginning|first one)( of the row)?|shuru(aat)? (mein|par) jao"))
+            a.put(act("key").put("key", "left").put("times", 20));
+        else if (t.matches("(go to )?(the )?(end|last one)( of the row)?|aakhir (mein|par) jao"))
+            a.put(act("key").put("key", "right").put("times", 20));
+        // A move, n times.
+        else if (t.matches("(go |move |press |scroll )?" + DIRS + "( \\w+)*") && t.split(" ").length <= 5 && !has(t, "volume", "open", "search"))
+            a.put(act("key").put("key", dir(t.replaceAll("^(go|move|press|scroll) ", "").split(" ")[0])).put("times", Math.min(20, n)));
+        // Playing.
+        else if (t.matches("(pause|stop the video|stop playing|ruko|roko|rok do)( it| this| the video| the show| video| the movie)?")) a.put(act("media").put("key", "pause"));
+        else if (t.matches("(resume|play|continue|chalu karo|chalao|start playing|unpause)( it| the video| the show| video| watching)?")) a.put(act("media").put("key", "play"));
+        else if (t.matches("(next|skip)( episode| video| song| one| track)?|agla( episode| gaana)?")) a.put(act("media").put("key", "next"));
+        else if (t.matches("(previous|last)( episode| video| song| one| track)|pichla( episode| gaana)?")) a.put(act("media").put("key", "previous"));
+        else if ((m = Pattern.compile("^(rewind|go back|back|skip back|peeche karo)( by)? ?(\\d{1,3})? ?(seconds|second|secs|sec|minutes|minute|min)?$").matcher(t)).find() && (t.startsWith("rewind") || m.group(4) != null || t.startsWith("skip back")))
+            a.put(act("seek").put("dir", "back").put("seconds", seconds(m.group(3), m.group(4))));
+        else if ((m = Pattern.compile("^(fast forward|forward|skip ahead|skip forward|skip|aage karo)( by)? ?(\\d{1,3})? ?(seconds|second|secs|sec|minutes|minute|min)?$").matcher(t)).find())
+            a.put(act("seek").put("dir", "forward").put("seconds", seconds(m.group(3), m.group(4))));
+        // Answers.
+        else if (has(t, "score", "scores", "kitna hua", "kya score", "who is winning", "who's winning", "kaun jeet")) a.put(act("score"));
+        else if (t.matches("what('s| is) the time|time kya hai|kitne baje( hai)?|what time is it|time")) a.put(act("time"));
+        else if (t.matches("what('s| is) (on|playing)( now)?|what am i watching|kya chal raha hai")) a.put(act("whats_on"));
+        // Inputs and Settings.
+        else if ((m = Pattern.compile("^(switch to |go to |change to |open )?(hdmi|av|tv input|input|set top box|set-top box|tata play|airtel|dth)\\s*(\\d)?( input)?$").matcher(t)).find())
+            a.put(act("input").put("name", m.group(2)).put("n", m.group(3) == null ? 0 : Integer.parseInt(m.group(3))));
+        else if ((m = Pattern.compile("^(open )?(wi-?fi|bluetooth|display|picture|sound|apps|network|accessibility)? ?settings$").matcher(t)).find())
+            a.put(act("settings").put("which", m.group(2) == null ? "" : m.group(2).replace("-", "")));
+        // Back to what you were watching.
+        else if (t.matches("(go back to|open|switch to) (the )?(last|previous) app|pichla app( kholo)?|last app"))
+            a.put(act("last_app"));
+        // Put the match on.
+        else if (t.matches("(put|turn) (on )?the (match|game|cricket|football)( on)?|watch the (match|game)|(match|cricket) (lagao|dikhao|chalao)|play the match"))
+            a.put(act("match"));
+        else {
+            {
                 Matcher open = Pattern.compile("^(open|launch|start|play|put on|go to|switch to)\\s+(.+)$").matcher(t);
                 Matcher hin = Pattern.compile("^(.+?)\\s+(kholo|chalao|lagao|khol do|chala do|laga do|dikhao)$").matcher(t);
                 if (open.find()) {
                     String what = open.group(2).replaceAll("^(the|my)\\s+", "").replaceAll("\\s+(app|look|theme)$", "").trim();
                     if (open.group(2).endsWith(" look") || open.group(2).endsWith(" theme")) a.put(act("look").put("name", what));
-                    else a.put(act("open").put("app", what));
+                    else a.put(act("open").put("app", what).put("or_search", open.group(1).equals("play") || open.group(1).equals("put on")));
                 } else if (hin.find()) {
-                    a.put(act("open").put("app", hin.group(1).replaceAll("\\s+(app|ko)$", "").trim()));
+                    a.put(act("open").put("app", hin.group(1).replaceAll("\\s+(app|ko)$", "").trim()).put("or_search", true));
                 } else return null;
             }
         }
-        return new JSONObject().put("say", say).put("actions", a).put("lang", lang).put("by", "rules");
+        return new JSONObject().put("say", "").put("actions", a).put("lang", lang).put("by", "rules");
+    }
+
+    /** "30 seconds", "2 minutes", or 10 seconds when not said. */
+    private static int seconds(String num, String unit) {
+        int v = num == null ? 10 : Integer.parseInt(num);
+        return Math.min(600, unit != null && unit.startsWith("min") ? v * 60 : v);
     }
 
     /** "search X on youtube", "youtube pe X lagao", "play X on netflix", "find X": a search, or null. */
@@ -177,17 +239,41 @@ final class Jarvis {
                 + "{\"do\":\"volume\",\"how\":\"up|down|mute|set\",\"steps\":n,\"value\":n}, {\"do\":\"media\",\"key\":\"play|pause|next|previous|rewind|forward\"}, "
                 + "{\"do\":\"open\",\"app\":name from the app list}, {\"do\":\"search\",\"q\":text,\"where\":\"youtube|netflix|prime|hotstar|tv\"}, "
                 + "{\"do\":\"look\",\"name\":name from the look list}, {\"do\":\"timer\",\"minutes\":n}, {\"do\":\"sleep\"}, {\"do\":\"goodnight\"}, "
-                + "{\"do\":\"score\"}, {\"do\":\"time\"}. No actions for small talk: just say something kind and brief. "
+                + "{\"do\":\"score\"}, {\"do\":\"time\"}, {\"do\":\"stop\"} (stops scrolling, else pauses), "
+                + "{\"do\":\"scroll\",\"dir\":\"up|down|left|right\",\"ms\":700} (keeps moving until stop), {\"do\":\"seek\",\"dir\":\"forward|back\",\"seconds\":n}, "
+                + "{\"do\":\"input\",\"name\":\"hdmi\",\"n\":1}, {\"do\":\"settings\",\"which\":\"wifi|bluetooth|display|sound|\"}, {\"do\":\"last_app\"}, "
+                + "{\"do\":\"match\"} (puts the live match on), {\"do\":\"whats_on\"}. \"play this\" means key ok. No actions for small talk: just say something kind and brief. "
                 + "Never invent facts like live scores; use {\"do\":\"score\"} for those.\nApps: " + apps + "\nLooks: " + looks + "\nRequest: " + text;
     }
 
+    /** Models tried for commands, fastest first; then the one chosen on the phone. */
+    static final String[] FAST = {"gemini-flash-lite-latest", "gemini-2.5-flash-lite"};
+
     static JSONObject gemini(String key, String model, String text, String name, JSONArray apps, JSONArray looks) throws IOException, JSONException {
-        JSONObject body = new JSONObject()
-                .put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt(text, name, apps, looks))))))
-                .put("generationConfig", new JSONObject().put("responseMimeType", "application/json").put("temperature", 0.6));
-        JSONObject r = Gemini.post("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", body.toString(), key, 30_000);
-        JSONObject plan = new JSONObject(answer(r));
-        return checked(plan).put("by", "gemini");
+        String prompt = prompt(text, name, apps, looks);
+        IOException last = null;
+        List<String> models = new ArrayList<>(List.of(FAST));
+        if (!models.contains(model)) models.add(model);
+        for (String m : models) {
+            for (boolean noThinking : new boolean[]{true, false}) {   // a quick answer: thinking off, where the model allows it
+                JSONObject cfg = new JSONObject().put("responseMimeType", "application/json").put("temperature", 0.4).put("maxOutputTokens", 400);
+                if (noThinking) cfg.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
+                JSONObject body = new JSONObject()
+                        .put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
+                        .put("generationConfig", cfg);
+                try {
+                    JSONObject r = Gemini.post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", body.toString(), key, 15_000);
+                    return checked(new JSONObject(answer(r))).put("by", "gemini");
+                } catch (IOException e) {
+                    last = e;
+                    String msg = String.valueOf(e.getMessage());
+                    if (msg.contains("HTTP 400") && noThinking) continue;   // this model won't turn thinking off: ask again without
+                    if (msg.contains("404") || msg.contains("HTTP 400")) break;   // not this model: the next one
+                    throw e;   // a timeout, the limit or the key: no point asking another model
+                }
+            }
+        }
+        throw last == null ? new IOException("no model answered") : last;
     }
 
     static String answer(JSONObject r) {
@@ -209,15 +295,19 @@ final class Jarvis {
                 case "key": if (KEYS.contains(x.optString("key"))) out.put(act(d).put("key", x.optString("key")).put("times", clamp(x.optInt("times", 1), 1, 20))); break;
                 case "volume": {
                     String how = x.optString("how");
-                    if (List.of("up", "down", "mute", "set").contains(how)) out.put(act(d).put("how", how).put("steps", clamp(x.optInt("steps", 2), 1, 20)).put("value", clamp(x.optInt("value", 10), 0, 100)));
+                    if (List.of("up", "down", "mute", "unmute", "half", "set").contains(how)) out.put(act(d).put("how", how).put("steps", clamp(x.optInt("steps", 2), 1, 20)).put("value", clamp(x.optInt("value", 10), 0, 100)));
                     break;
                 }
                 case "media": if (MEDIA.contains(x.optString("key"))) out.put(act(d).put("key", x.optString("key"))); break;
-                case "open": if (!x.optString("app").trim().isEmpty()) out.put(act(d).put("app", cut(x.optString("app"), 60))); break;
+                case "open": if (!x.optString("app").trim().isEmpty()) out.put(act(d).put("app", cut(x.optString("app"), 60)).put("or_search", x.optBoolean("or_search"))); break;
                 case "search": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 200)).put("where", List.of("youtube", "netflix", "prime", "hotstar", "spotify", "tv").contains(x.optString("where")) ? x.optString("where") : "tv")); break;
                 case "look": if (!x.optString("name").trim().isEmpty()) out.put(act(d).put("name", cut(x.optString("name"), 60))); break;
                 case "timer": out.put(act(d).put("minutes", clamp(x.optInt("minutes", 30), 1, 240))); break;
-                case "sleep": case "goodnight": case "score": case "time": out.put(act(d)); break;
+                case "sleep": case "goodnight": case "score": case "time": case "stop": case "whats_on": case "last_app": case "match": out.put(act(d)); break;
+                case "scroll": if (KEYS.subList(0, 4).contains(x.optString("dir"))) out.put(act(d).put("dir", x.optString("dir")).put("ms", clamp(x.optInt("ms", 700), 250, 2000))); break;
+                case "seek": out.put(act(d).put("dir", "back".equals(x.optString("dir")) ? "back" : "forward").put("seconds", clamp(x.optInt("seconds", 10), 5, 600))); break;
+                case "input": out.put(act(d).put("name", cut(x.optString("name", "hdmi"), 30)).put("n", clamp(x.optInt("n", 0), 0, 9))); break;
+                case "settings": out.put(act(d).put("which", cut(x.optString("which", ""), 20))); break;
                 default: break;
             }
         }
@@ -262,13 +352,16 @@ final class Jarvis {
     }
 
     /** Runs one action: "" when done quietly, "say:..." with something to say, "no:..." when it couldn't. */
-    static String run(Context ctx, JSONObject a, boolean hindi) {
+    static String run(Context ctx, JSONObject a, boolean hindi) throws JSONException {
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         switch (a.optString("do")) {
             case "key": {
                 String k = a.optString("key");
                 if (!Helper.on()) return "no:" + (hindi ? "पहले TV पर den-tv helper चालू कीजिए।" : "Turn on the den-tv helper on the TV first.");
-                if ("back".equals(k)) return Helper.back() ? "" : "no:Couldn't go back.";
+                if ("back".equals(k)) {
+                    for (int i = 0; i < Math.max(1, a.optInt("times", 1)); i++) { if (!Helper.back()) return i == 0 ? "no:Couldn't go back." : ""; SystemClock.sleep(250); }
+                    return "";
+                }
                 if ("home".equals(k)) return Helper.home() ? "" : "no:Couldn't go Home.";
                 int times = Math.max(1, a.optInt("times", 1));
                 for (int i = 0; i < times; i++) {
@@ -280,7 +373,9 @@ final class Jarvis {
             case "volume": {
                 if (am == null) return "no:No volume here.";
                 switch (a.optString("how")) {
-                    case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); return "";
+                    case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI); return "";
+                    case "unmute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI); return "";
+                    case "half": am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 2, AudioManager.FLAG_SHOW_UI); return "";
                     case "set": {
                         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v = clamp(a.optInt("value"), 0, max);
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, v, AudioManager.FLAG_SHOW_UI);
@@ -310,7 +405,17 @@ final class Jarvis {
                 return "";
             }
             case "open": {
+                String given = a.optString("pkg", "");
+                if (!given.isEmpty()) {
+                    Intent i = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(given);
+                    if (i == null) i = ctx.getPackageManager().getLaunchIntentForPackage(given);
+                    return i != null && Timers.open(ctx, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) ? "" : "no:Couldn't open it.";
+                }
                 ResolveInfo app = findApp(ctx, a.optString("app"));
+                if ((app == null || appScore(simple(a.optString("app")), simple(String.valueOf(app.loadLabel(ctx.getPackageManager()))), app.activityInfo.packageName) < 50)
+                        && a.optBoolean("or_search")) {   // "play arijit singh": not an app, so a search
+                    return run(ctx, new JSONObject().put("do", "search").put("q", a.optString("app")).put("where", "here"), hindi);
+                }
                 if (app == null) return "no:" + (hindi ? a.optString("app") + " इस TV पर नहीं है।" : "I can't find " + a.optString("app") + " on this TV.");
                 Intent i = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(app.activityInfo.packageName);
                 if (i == null) i = ctx.getPackageManager().getLaunchIntentForPackage(app.activityInfo.packageName);
@@ -318,6 +423,11 @@ final class Jarvis {
             }
             case "search": {
                 String where = a.optString("where", "tv"), q = a.optString("q");
+                if ("tv".equals(where) || "here".equals(where)) {   // in the app that's open, when it takes a search
+                    String front = Helper.front() == null ? "" : Helper.front();
+                    where = front.contains("youtube") ? "youtube" : front.contains("netflix") ? "netflix" : front.contains("spotify") ? "spotify"
+                            : "here".equals(where) ? "youtube" : "tv";
+                }
                 if ("youtube".equals(where)) return Voice.search(ctx, q, "youtube") != null ? "" : "no:YouTube isn't on the TV.";
                 Intent deep = deepSearch(where, q);
                 if (deep != null && ctx.getPackageManager().resolveActivity(deep, 0) != null && Timers.open(ctx, deep)) return "";
@@ -335,6 +445,50 @@ final class Jarvis {
                 try { Timers.set(ctx, new JSONObject().put("sleepIn", a.optInt("minutes", 30))); } catch (JSONException ignored) { }
                 return "say:" + (hindi ? a.optInt("minutes", 30) + " मिनट में TV बंद हो जाएगा।" : "The TV will sleep in " + a.optInt("minutes", 30) + " minutes.");
             }
+            case "stop": {
+                if (stopScroll()) return "";
+                return run(ctx, mediaKey("pause"), hindi);   // nothing scrolling: pause what's playing
+            }
+            case "scroll": {
+                if (!Helper.on()) return "no:" + (hindi ? "पहले TV पर den-tv helper चालू कीजिए।" : "Turn on the den-tv helper on the TV first.");
+                startScroll(a.optString("dir", "right"), a.optInt("ms", 700));
+                return "";
+            }
+            case "scroll_speed": scrollMs = clamp(a.optInt("ms", 700), 250, 2000); return "";
+            case "seek": {
+                int presses = clamp((a.optInt("seconds", 10) + 9) / 10, 1, 12);
+                int key = "back".equals(a.optString("dir")) ? KeyEvent.KEYCODE_MEDIA_REWIND : KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+                for (int i = 0; i < presses; i++) {
+                    long t = SystemClock.uptimeMillis();
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, key, 0));
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, key, 0));
+                    if (presses > 1) SystemClock.sleep(160);
+                }
+                return "";
+            }
+            case "whats_on": {
+                String pkg = Helper.front();
+                if (pkg == null || pkg.isEmpty() || pkg.equals(HomeSetup.LAUNCHER)) return "say:" + (hindi ? "अभी Home खुला है।" : "You're on Home.");
+                return "say:" + (hindi ? "अभी " + label(ctx, pkg) + " चल रहा है।" : "You're watching " + label(ctx, pkg) + ".");
+            }
+            case "input": return input(ctx, a.optString("name"), a.optInt("n")) ? "" : "no:" + (hindi ? "वह इनपुट नहीं मिला।" : "I can't find that input.");
+            case "settings": return Timers.open(ctx, new Intent(settingsAction(a.optString("which"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) ? "" : "no:Couldn't open Settings.";
+            case "last_app": {
+                String pkg = lastApp(ctx);
+                if (pkg == null) return "no:" + (hindi ? "पिछला ऐप नहीं मिला।" : "I don't know the last app yet.");
+                return run(ctx, new JSONObject().put("do", "open").put("app", label(ctx, pkg)).put("pkg", pkg), hindi);
+            }
+            case "match": {
+                for (String want : new String[]{"hotstar", "fancode", "jiocinema", "sonyliv", "willow"}) {
+                    ResolveInfo app = findApp(ctx, want);
+                    if (app != null && appScore(want, simple(String.valueOf(app.loadLabel(ctx.getPackageManager()))), app.activityInfo.packageName) >= 50)
+                    {
+                        String r = run(ctx, new JSONObject().put("do", "open").put("pkg", app.activityInfo.packageName).put("app", want), hindi);
+                        return r.isEmpty() ? "say:" + (hindi ? "मैच लगा रहा हूँ।" : "Putting the match on.") : r;
+                    }
+                }
+                return "no:" + (hindi ? "मैच वाला कोई ऐप नहीं मिला।" : "None of the cricket or football apps are on this TV.");
+            }
             case "sleep": return Helper.sleep() ? "" : "no:" + (hindi ? "पहले TV पर den-tv helper चालू कीजिए।" : "Turn on the den-tv helper on the TV first.");
             case "goodnight": return goodnight(ctx) ? "" : "no:Turn on the den-tv helper on the TV first.";
             case "score": return "say:" + score(ctx, hindi);
@@ -348,11 +502,102 @@ final class Jarvis {
         }
     }
 
+    private static JSONObject mediaKey(String key) {
+        try { return new JSONObject().put("do", "media").put("key", key); } catch (JSONException e) { return new JSONObject(); }
+    }
+
+    // Keep scrolling: one move every scrollMs until "stop", the end of the list, or two minutes.
+    private static android.os.Handler scroller;
+    private static volatile String scrollDir;
+    static volatile int scrollMs = 700;
+    private static int scrollLeft;
+
+    static synchronized void startScroll(String dir, int ms) {
+        if (scroller == null) {
+            android.os.HandlerThread th = new android.os.HandlerThread("jarvis-scroll");
+            th.start();
+            scroller = new android.os.Handler(th.getLooper());
+        }
+        scroller.removeCallbacksAndMessages(null);
+        scrollDir = dir;
+        scrollMs = clamp(ms, 250, 2000);
+        scrollLeft = 120000 / scrollMs;
+        scroller.post(new Runnable() {
+            @Override public void run() {
+                String d = scrollDir;
+                if (d == null || scrollLeft-- <= 0 || !Helper.dpad(d)) { scrollDir = null; return; }
+                scroller.postDelayed(this, scrollMs);
+            }
+        });
+    }
+
+    /** Stops a scroll; false if none was going. */
+    static synchronized boolean stopScroll() {
+        boolean was = scrollDir != null;
+        scrollDir = null;
+        if (scroller != null) scroller.removeCallbacksAndMessages(null);
+        return was;
+    }
+
+    static boolean scrolling() { return scrollDir != null; }
+
+    private static String label(Context ctx, String pkg) {
+        try { return String.valueOf(ctx.getPackageManager().getApplicationInfo(pkg, 0).loadLabel(ctx.getPackageManager())); }
+        catch (PackageManager.NameNotFoundException e) { return pkg; }
+    }
+
+    /** The app left most recently (not Home, the Fan Hub or the one in front now). */
+    static String lastApp(Context ctx) {
+        JSONObject last = Timers.lastLeft(ctx);
+        String best = null, front = Helper.front() == null ? "" : Helper.front();
+        long at = 0;
+        for (java.util.Iterator<String> it = last.keys(); it.hasNext(); ) {
+            String pkg = it.next();
+            if (pkg.equals(front) || pkg.equals(HomeSetup.LAUNCHER) || pkg.equals(HomeSetup.FANHUB) || pkg.contains("launcher")) continue;
+            long t = last.optLong(pkg);
+            if (t > at) { at = t; best = pkg; }
+        }
+        return best;
+    }
+
+    static String settingsAction(String which) {
+        switch (which == null ? "" : which) {
+            case "wifi": case "network": return android.provider.Settings.ACTION_WIFI_SETTINGS;
+            case "bluetooth": return android.provider.Settings.ACTION_BLUETOOTH_SETTINGS;
+            case "display": case "picture": return android.provider.Settings.ACTION_DISPLAY_SETTINGS;
+            case "sound": return android.provider.Settings.ACTION_SOUND_SETTINGS;
+            case "apps": return android.provider.Settings.ACTION_APPLICATION_SETTINGS;
+            case "accessibility": return android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS;
+            default: return android.provider.Settings.ACTION_SETTINGS;
+        }
+    }
+
+    /** Switches to an HDMI (or other) input: "hdmi 2" is the one named HDMI 2, else the second one listed. */
+    static boolean input(Context ctx, String name, int n) {
+        android.media.tv.TvInputManager tim = (android.media.tv.TvInputManager) ctx.getSystemService(Context.TV_INPUT_SERVICE);
+        if (tim == null) return false;
+        List<android.media.tv.TvInputInfo> ins = new ArrayList<>();
+        for (android.media.tv.TvInputInfo info : tim.getTvInputList()) if (info.isPassthroughInput() && !info.isHidden(ctx)) ins.add(info);
+        if (ins.isEmpty()) return false;
+        android.media.tv.TvInputInfo pick = null;
+        String want = (name == null ? "" : name.toLowerCase(Locale.ROOT)) + (n > 0 ? " " + n : "");
+        for (android.media.tv.TvInputInfo info : ins) {
+            CharSequence l = info.loadCustomLabel(ctx);
+            String label = String.valueOf(l == null ? info.loadLabel(ctx) : l).toLowerCase(Locale.ROOT);
+            if (label.replace(" ", "").contains(want.replace(" ", ""))) { pick = info; break; }
+        }
+        if (pick == null && n > 0 && n <= ins.size()) pick = ins.get(n - 1);
+        if (pick == null && n == 0) pick = ins.get(0);
+        if (pick == null) return false;
+        return Timers.open(ctx, new Intent(Intent.ACTION_VIEW, android.media.tv.TvContract.buildChannelUriForPassthroughInput(pick.getId())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     /** An app's own search where it takes one by address; null to use the TV's search. */
     static Intent deepSearch(String where, String q) {
         switch (where) {
             case "netflix": return new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.netflix.com/search?q=" + Uri.encode(q))).setPackage("com.netflix.ninja").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             case "spotify": return new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q))).setPackage("com.spotify.tv.android").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            case "prime": return new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.primevideo.com/search?phrase=" + Uri.encode(q))).setPackage("com.amazon.amazonvideo.livingroom").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             default: return null;
         }
     }

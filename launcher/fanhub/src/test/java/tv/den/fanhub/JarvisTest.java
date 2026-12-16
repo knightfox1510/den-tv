@@ -77,6 +77,49 @@ public class JarvisTest {
         assertEquals("score", first("what's the score").getString("do"));
     }
 
+    @Test public void everydayPhrasesNeedNoGemini() throws Exception {
+        assertEquals("home", first("go back to home").getString("key"));
+        assertEquals("home", first("take me home").getString("key"));
+        assertEquals("back", first("go back").getString("key"));
+        assertEquals(2, first("go back twice").getInt("times"));
+        JSONObject k = first("keep scrolling right");
+        assertEquals("scroll", k.getString("do"));
+        assertEquals("right", k.getString("dir"));
+        assertEquals("down", first("scroll down").getString("dir"));
+        assertEquals(350, first("keep going left fast").getInt("ms"));
+        assertEquals("scroll", first("aage chalte raho").getString("do"));
+        assertEquals("stop", first("stop").getString("do"));
+        assertEquals("stop", first("bas").getString("do"));
+        assertEquals("scroll_speed", first("faster").getString("do"));
+        assertEquals("ok", first("play this").getString("key"));
+        assertEquals("ok", first("open that one").getString("key"));
+        assertEquals("ok", first("isko chalao").getString("key"));
+        assertEquals("play", first("play").getString("key"));
+        assertEquals("pause", first("stop the video").getString("key"));
+        JSONObject f = first("skip 30 seconds");
+        assertEquals("seek", f.getString("do"));
+        assertEquals(30, f.getInt("seconds"));
+        assertEquals("back", first("rewind 2 minutes").getString("dir"));
+        assertEquals(120, first("rewind 2 minutes").getInt("seconds"));
+        assertEquals("unmute", first("unmute").getString("how"));
+        assertEquals("half", first("half volume").getString("how"));
+        assertEquals(100, first("max volume").getInt("value"));
+        assertEquals(5, first("volume up by 5").getInt("steps"));
+        assertEquals(60, first("turn off in 1 hour").getInt("minutes"));
+        assertEquals(0, first("cancel the sleep timer").getInt("minutes"));
+        JSONObject in = first("switch to hdmi 2");
+        assertEquals("input", in.getString("do"));
+        assertEquals(2, in.getInt("n"));
+        assertEquals("wifi", first("wifi settings").getString("which"));
+        assertEquals("last_app", first("open the last app").getString("do"));
+        assertEquals("match", first("put the match on").getString("do"));
+        assertEquals("whats_on", first("what's playing").getString("do"));
+        assertEquals("down", first("page down").getString("key"));
+        assertEquals(5, first("page down").getInt("times"));
+        assertEquals("search", first("search the sound of music").getString("do"));
+        assertTrue(first("play arijit singh").getBoolean("or_search"));
+    }
+
     @Test public void leavesTheRestToGemini() throws Exception {
         assertNull(Jarvis.rules("tell me a joke about cricket", ""));
         assertNull(Jarvis.rules("", ""));

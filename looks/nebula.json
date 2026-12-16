@@ -6,7 +6,7 @@
   "for": "everyone",
   "scene": "nebula",
   "hero": "none",
-  "watcher": "reticle",
+  "watcher": "none",
   "focus": "aura",
   "wake": "tunnel",
   "clock": "reactor-hex",

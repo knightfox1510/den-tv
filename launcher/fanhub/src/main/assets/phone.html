@@ -324,7 +324,7 @@
     </div>
     <div class="card" id="askCard">
       <b id="askTitle">Ask your TV</b>
-      <p id="askHint" class="hint" style="margin:4px 0 8px">Tap the box, then the mic on your keyboard, and say it. "Volume 10", "open YouTube", "search Arijit Singh on YouTube", "down 3", "pause", "goodnight"… Hindi works too.</p>
+      <p id="askHint" class="hint" style="margin:4px 0 8px">Tap the box, then the mic on your keyboard, and say it: "keep scrolling right" then "stop", "play this", "go back", "skip 30 seconds", "volume 10", "search … on YouTube" (or just "search …" inside an app), "HDMI 2", "put the match on", "goodnight"… Hindi works too.</p>
       <div class="row"><input id="askBox" type="search" enterkeyhint="send" placeholder="Say or type a command" style="flex:3"><button id="askMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak">🎤</button><button id="askGo" style="margin:0;flex:none;width:auto">Send</button></div>
       <div class="chips" id="askChips" style="margin-top:8px"></div>
       <div id="askMsg" class="msg" role="status"></div>
@@ -1186,13 +1186,15 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['Volume 10', 'Open YouTube', 'Search Arijit Singh on YouTube', 'Down 3', 'Pause', 'What\'s the score?', 'Sleep in 30 minutes', 'Goodnight'];
+  const ASK = ['Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Search Arijit Singh on YouTube', 'Put the match on', 'Open the last app', 'What\'s the score?', 'Sleep in 30 minutes', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
     if (!text) { say($('askMsg'), 'Say or type something first.', true); $('askBox').focus(); return; }
     say($('askMsg'), 'Asking…');
+    const slow = setTimeout(() => say($('askMsg'), 'Asking Gemini…'), 1200);
     const r = (await api('/api/ask', { text })).json;
+    clearTimeout(slow);
     if (!r.ok) { say($('askMsg'), r.error || 'Couldn\'t do that.', true); return; }
     const bad = (r.did || []).filter((d) => (d.result || '').startsWith('no:'));
     say($('askMsg'), r.said ? '“' + r.said + '”' : bad.length ? bad[0].result.slice(3) : 'Done.', !!bad.length && !r.said);
