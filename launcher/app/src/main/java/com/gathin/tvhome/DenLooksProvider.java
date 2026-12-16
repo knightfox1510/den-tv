@@ -472,6 +472,9 @@ public final class DenLooksProvider extends ContentProvider {
         } else if ("heard".equals(method)) {
             DenVoice.heard(arg);   // the Holo Home's reactor lights up and its card shows what was heard
             out.putBoolean("ok", true);
+        } else if ("brief_panels".equals(method)) {
+            DenVoice.showBrief(arg == null ? "[]" : arg);
+            out.putBoolean("ok", true);
         } else if ("done".equals(method)) {
             DenVoice.done(arg);
             out.putBoolean("ok", true);

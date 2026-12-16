@@ -46,6 +46,7 @@ public final class FanHubActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        GeminiUse.init(this);
         hub = new HubView(this);
         server = PhoneServer.get(this);
         int accent = 0xff38d8ff;

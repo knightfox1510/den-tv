@@ -196,7 +196,7 @@ final class Store {
     /** Saves a key ("" removes it) and fetches again. A Gemini key is tried on Gemini at once, and the answer said. */
     static org.json.JSONObject setLive(Context ctx, org.json.JSONObject in) throws JSONException {
         SharedPreferences.Editor e = prefs(ctx).edit();
-        for (String k : new String[]{"football", "cricket"}) {
+        for (String k : new String[]{"football", "cricket", "tmdb"}) {
             if (!in.has(k)) continue;
             String raw = in.optString(k).trim(), v = FanHub.cleanKey(raw);
             if (raw.isEmpty()) e.remove("key_" + k);
@@ -226,7 +226,7 @@ final class Store {
         }
         e.remove("extras_at");   // a new key: fetch the tables now, not in 6 hours
         e.apply();
-        for (String k : new String[]{"football", "cricket"}) if (in.has(k) && !in.optString(k).trim().isEmpty()) worker().post(() -> Keys.test(ctx, k));
+        for (String k : new String[]{"football", "cricket", "tmdb"}) if (in.has(k) && !in.optString(k).trim().isEmpty()) worker().post(() -> Keys.test(ctx, k));
         refresh(ctx, true);
         org.json.JSONObject out = live(ctx).put("ok", true);
         if (check != null) out.put("geminiCheck", check);

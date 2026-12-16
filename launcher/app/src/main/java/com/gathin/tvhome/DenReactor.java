@@ -33,6 +33,22 @@ final class DenReactor {
         return b.toString();
     }
 
+    // The halo's gradient, made again only when its place, size or brightness (in steps) changes: not every frame.
+    private static RadialGradient haloShader;
+    private static DashPathEffect dash;
+    private static float dashR;
+    private static float hx, hy, hr;
+    private static int hc;
+
+    private static RadialGradient halo(float cx, float cy, float r, int colour) {
+        int stepped = (colour & 0x00ffffff) | (((colour >>> 24) & 0xf8) << 24);
+        if (haloShader == null || cx != hx || cy != hy || r != hr || stepped != hc) {
+            haloShader = new RadialGradient(cx, cy, r, stepped, 0, Shader.TileMode.CLAMP);
+            hx = cx; hy = cy; hr = r; hc = stepped;
+        }
+        return haloShader;
+    }
+
     private static float part(float build, int ring) { return Math.max(0, Math.min(1, (build - ring * 0.09f) * 3.2f)); }
 
     static void draw(Canvas c, Paint p, Paint t, float cx, float cy, float R, int accent, float turn, float glow, float build,
@@ -41,7 +57,7 @@ final class DenReactor {
         p.setShader(null);
         // A halo, brighter with the voice.
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new RadialGradient(cx, cy, R * 1.45f, a(accent, (0.2f + glow * 0.35f) * part(build, 0)), 0, Shader.TileMode.CLAMP));
+        p.setShader(halo(cx, cy, R * 1.45f, a(accent, (0.2f + glow * 0.35f) * part(build, 0))));
         c.drawCircle(cx, cy, R * 1.45f, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
@@ -82,7 +98,8 @@ final class DenReactor {
             float r3 = R * 0.8f;
             p.setStrokeWidth(R * 0.012f);
             p.setColor(a(accent, 0.55f * k * lit));
-            p.setPathEffect(new DashPathEffect(new float[]{R * 0.05f, R * 0.035f}, 0));
+            if (dash == null || dashR != R) { dash = new DashPathEffect(new float[]{R * 0.05f, R * 0.035f}, 0); dashR = R; }
+            p.setPathEffect(dash);
             box.set(cx - r3, cy - r3, cx + r3, cy + r3);
             c.drawArc(box, -turn * 0.8f, 360 * k, false, p);
             p.setPathEffect(null);

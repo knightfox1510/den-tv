@@ -200,7 +200,8 @@ final class CommandCentre {
         chip(status, online() ? "● ONLINE" : "● OFFLINE", online() ? 0xff5ee08a : 0xffff5a5a);
         chip(status, "VOICE " + ("1".equals(v.optString("on")) ? "ON" + (v.optString("name").isEmpty() ? "" : " · " + v.optString("name").toUpperCase(Locale.ROOT)) : "OFF"), accent);
         chip(status, "HELPER " + (Helper.on() ? "ON" : "OFF"), Helper.on() ? accent : 0xffffb547);
-        chip(status, "GEMINI " + (Store.geminiKey(a).isEmpty() ? "NO KEY" : "READY"), accent);
+        String use = GeminiUse.summary();
+        chip(status, "GEMINI " + (Store.geminiKey(a).isEmpty() ? "NO KEY" : use.isEmpty() ? "READY" : "· " + use.toUpperCase(Locale.ROOT)), use.contains("limit") ? 0xffffb547 : accent);
         chip(status, host.paired() + (host.paired() == 1 ? " PHONE" : " PHONES"), accent);
         String waiting = Updater.waiting(a);
         if (!waiting.isEmpty()) chip(status, "UPDATE READY: " + waiting.toUpperCase(Locale.ROOT), 0xffffd36e);

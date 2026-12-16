@@ -60,7 +60,7 @@ final class Api {
     private final Context ctx;
     private final PhoneServer server;
 
-    Api(Context ctx, PhoneServer server) { this.ctx = ctx; this.server = server; }
+    Api(Context ctx, PhoneServer server) { this.ctx = ctx; this.server = server; GeminiUse.init(ctx); }
 
     boolean handles(String path) { return PATHS.contains(path); }
 
@@ -97,7 +97,7 @@ final class Api {
             case "/api/update": return in.length() == 0 ? Updater.status(ctx) : Updater.set(ctx, in);
             case "/api/homesetup": return Timers.open(ctx, new Intent(ctx, HomeSetupActivity.class).putExtra(HomeSetupActivity.EXTRA_SPEED, in.optBoolean("speed")))
                     ? ok(true) : fail(helperNeeded());
-            case "/api/speedup": return Speedup.status(ctx);
+            case "/api/speedup": return in.optBoolean("export") ? new JSONObject().put("ok", true).put("text", Speedup.export(ctx)) : Speedup.status(ctx);
             case "/api/lookart": return lookArt(in);
             case "/api/widgets": return widgets(in);
             case "/api/keys": return keys(in);

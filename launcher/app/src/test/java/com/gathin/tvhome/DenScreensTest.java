@@ -537,6 +537,60 @@ public class DenScreensTest {
         save(b, "holo-idle");
     }
 
+    /** The frames for the Jarvis mode reel (app/build/den-reel), with -Pden.screens=1 --tests '*DenScreensTest.reelFrames'. */
+    @Test public void reelFrames() throws IOException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        File dir = new File("build/den-reel");
+        dir.mkdirs();
+        DenVoice.prefs(ctx).edit().putBoolean(DenVoice.ON, true).putString(DenVoice.NAME, "Jarvis").apply();
+        DenSettings.prefs(ctx).edit().putString(DenSettings.NAME, "Goku").apply();
+        Bitmap wall = BitmapFactory.decodeFile("../../themes/den-mix/wallpapers/95-cyan-core.jpg");
+        Bitmap bg = Bitmap.createScaledBitmap(wall, 1920, 1080, true);
+        DenHoloView holo = new DenHoloView(ctx, "reactor", 0xff38d8ff, true);
+        layout(holo, 1920, 1080);
+        DenBootView boot = new DenBootView(ctx, true, 0xff38d8ff, "Jarvis");
+        try {   // as on a TV that's online with the Fan Hub (the test machine has neither)
+            java.lang.reflect.Field f = DenBootView.class.getDeclaredField("checks");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked") java.util.List<String[]> checks = (java.util.List<String[]>) f.get(boot);
+            checks.set(2, new String[]{"NETWORK", "ONLINE"});
+            checks.set(3, new String[]{"FAN HUB", "LINKED"});
+            checks.set(4, new String[]{"VOICE", "READY"});
+            checks.set(5, new String[]{"PROFILE", "GOKU"});
+        } catch (ReflectiveOperationException ignored) { }
+        layout(boot, 1920, 1080);
+        int n = 0;
+        // 1. Switched on: the start-up over Home.
+        for (long t = 0; t < DenBootView.COLD_MS; t += 33) {
+            Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawBitmap(bg, 0, 0, null);
+            holo.frozenAt = t;
+            holo.draw(c);
+            boot.frozenAt = t;
+            boot.draw(c);
+            jpg(b, new File(dir, String.format(java.util.Locale.ROOT, "a%04d.jpg", n++)));
+        }
+        // 2. Home, alive; then a command, heard and done; then the brief rising.
+        n = 0;
+        for (int f = 0; f < 270; f++) {
+            if (f == 60) { DenVoice.heard("what should I watch"); }
+            if (f == 100) DenVoice.done("✓ Ideas on screen");
+            if (f == 170) DenVoice.showBrief("[{\"label\":\"WEATHER\",\"text\":\"Thane  24°  Clear  ·  29° / 18°\"},{\"label\":\"AIR QUALITY\",\"text\":\"Thane air 152, unhealthy · PM2.5 85\"},"
+                    + "{\"label\":\"TODAY\",\"text\":\"India v Sri Lanka · ODI · 2:30 pm\"},{\"label\":\"COMING UP\",\"text\":\"Mum's birthday in 3 days\"}]");
+            Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawBitmap(bg, 0, 0, null);
+            holo.frozenAt = 6000 + f * 33L;
+            holo.draw(c);
+            jpg(b, new File(dir, String.format(java.util.Locale.ROOT, "b%04d.jpg", n++)));
+        }
+    }
+
+    private static void jpg(Bitmap b, File f) throws IOException {
+        try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 90, o); }
+    }
+
     /** Big & simple Home: six big tiles, the first one picked. */
     @Test public void simpleHome() throws IOException, org.json.JSONException {
         Context ctx = RuntimeEnvironment.getApplication();

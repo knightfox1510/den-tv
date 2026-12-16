@@ -255,6 +255,21 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   keyboard, Looks, sleep in 30 or 60 minutes, free up memory, speed up, test the voice, mic test, updates, Wi-Fi,
   pair a phone, the classic dashboard), status chips (online, voice, helper, Gemini, phones, an update waiting) and
   the TV's memory, storage, Wi-Fi and phone address along the bottom. Hold OK for den-tv's setup; Menu forgets phones.
+- **Morning and evening brief** (Fan Hub `Brief`, phone: Voice assistant → Brief). The first wake between 5 and 12,
+  or between 4 and 11 pm, says the weather, the air, today's matches and new episodes, what's coming up this week and
+  (mornings) the markets, and Holo Home shows them as glass panels for 40 seconds. "Brief me" any time.
+- **Find anything** (Fan Hub `Tmdb`, `FindActivity`): "find The Bear", "where can I watch Pushpa 2", "X kahan
+  dekhun". With a free TMDB key (phone: TV → Keys) a panel shows the poster and the services that stream it in India,
+  each opening it on this TV (Netflix and Prime search, YouTube, or the app). Without a key, the TV's search.
+- **What should I watch?** (`Jarvis.suggest`): a match of your team or a new episode first, then three Gemini ideas
+  from what you usually watch at this time of day ("put on something funny" works), then your usual apps.
+- **Short-term memory** (Fan Hub `Memory`, kept for about 8 days, on the TV only): "again", "say that again", "what
+  did I watch last night?", "go back to what I was watching". It counts minutes per app by morning, afternoon and night.
+- **Gemini usage** (`GeminiUse`): today's text and speech requests, and when Google last said "too many", on the
+  Command Centre's GEMINI chip.
+- **A cleanyourtv list from this TV** (phone: Speed up → Make a cleanyourtv list): the model, board, Android and
+  firmware with the apps den-tv switched off, in cleanyourtv's debloat.txt form, to share once a week of use shows
+  nothing broke.
 - **App size** (phone: Tweak → Home → App size): normal, large (5 across) or extra large (4 across).
 - **Only your teams are live.** A live list's team counts only when it is yours: "Mumbai Indians" isn't the domestic
   "Mumbai", and "India" isn't "India A", "India Women", "India U19" or "India Legends" (`FanHub.same`); and a match

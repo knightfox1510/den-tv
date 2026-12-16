@@ -37,7 +37,7 @@ import java.util.Random;
 final class DenVoice {
     static final String ON = "voice_on", NAME = "voice_name", CHAT = "voice_chat", VOL_DAY = "voice_vol_day", VOL_NIGHT = "voice_vol_night",
             NIGHT_FROM = "voice_night_from", NIGHT_TO = "voice_night_to", NIGHT_MODE = "voice_night_mode", LANG = "voice_lang",
-            PEOPLE = "voice_people", LINES = "voice_lines", USED = "voice_used", VOICE = "voice_voice";
+            PEOPLE = "voice_people", LINES = "voice_lines", USED = "voice_used", VOICE = "voice_voice", BRIEF = "voice_brief";
     static final List<String> CHATS = List.of("quiet", "balanced", "full");
     static final int DEFAULT_DAY = 12, DEFAULT_NIGHT = 5;
     private static final long WEEK = 7L * 24 * 3600_000;
@@ -118,13 +118,63 @@ final class DenVoice {
         Context app = ctx.getApplicationContext();
         main.postDelayed(() -> new Thread(() -> {
             String match = matchLine(app, System.currentTimeMillis());
-            String line = fill(pick(app, cold ? "boot" : "wake"), app, "", 0) + (match.isEmpty() ? "" : " " + match);
+            String greeting = fill(pick(app, cold ? "boot" : "wake"), app, "", 0);
+            String brief = briefNow(app);   // the first wake of the morning or evening: the brief instead of the match line
+            String line = greeting + (!brief.isEmpty() ? " " + brief : match.isEmpty() ? "" : " " + match);
             main.post(() -> say(app, line, "", "wake"));
         }).start(), cold ? 4200 : 1800);
     }
 
     private static String openLabel = "";
     private static long openAt;
+
+    // ---- the morning and evening brief -------------------------------------------------------------------------------
+
+    private static volatile String[][] briefItems = new String[0][];
+    private static volatile long briefUntil;
+    private static volatile boolean briefEvening;
+
+    /** The brief's panels for the Holo Home, for 40 seconds: {label, text}. */
+    static void showBrief(String itemsJson) {
+        try {
+            JSONArray a = new JSONArray(itemsJson);
+            String[][] out = new String[Math.min(4, a.length())][];
+            for (int i = 0; i < out.length; i++) out[i] = new String[]{a.getJSONObject(i).optString("label"), a.getJSONObject(i).optString("text")};
+            briefItems = out;
+            briefEvening = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 16;
+            briefUntil = SystemClock.uptimeMillis() + 40_000;
+        } catch (JSONException ignored) { }
+    }
+
+    /** {title, items} while the brief is up, else null. */
+    static Object[] brief() {
+        if (SystemClock.uptimeMillis() > briefUntil || briefItems.length == 0) return null;
+        return new Object[]{briefEvening ? "EVENING BRIEF" : "MORNING BRIEF", briefItems};
+    }
+
+    /**
+     * The brief to say on this wake, or "": the first wake of the morning (5 to 12) or of the evening (from 4 pm), as
+     * set on the phone (both, morning, evening or off). The Fan Hub puts it together; Home shows its panels.
+     */
+    static String briefNow(Context app) {
+        SharedPreferences p = prefs(app);
+        String when = p.getString(BRIEF, "both");
+        Calendar c = Calendar.getInstance();
+        int h = c.get(Calendar.HOUR_OF_DAY);
+        String slot = h >= 5 && h < 12 ? "morning" : h >= 16 && h < 23 ? "evening" : "";
+        if (slot.isEmpty() || when.equals("off") || !when.equals("both") && !when.equals(slot)) return "";
+        String key = "brief_" + slot, today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
+        if (today.equals(p.getString(key, ""))) return "";
+        try {
+            Bundle r = app.getContentResolver().call(FANHUB_VOICE, "brief", null, null);
+            if (r == null || r.getString("json") == null) return "";
+            JSONObject b = new JSONObject(r.getString("json"));
+            p.edit().putString(key, today).apply();
+            JSONArray items = b.optJSONArray("items");
+            if (items != null) showBrief(items.toString());
+            return b.optString("say");
+        } catch (RuntimeException | JSONException e) { return ""; }
+    }
 
     /** An app was opened from Home. */
     static void opened(Context ctx, String pkg, String label) {

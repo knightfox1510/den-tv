@@ -286,6 +286,7 @@ final class Gemini {
         try {
             try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
             int code = c.getResponseCode();
+            GeminiUse.add("text", code == 429);
             if (code == 400 || code == 401 || code == 403) throw new IOException("Gemini refused the key (HTTP " + code + "). Check it on the phone: TV → Live data.");
             if (code == 404) throw new IOException("Gemini doesn't know that model (HTTP 404)");
             if (code == 429) throw new IOException("Gemini's free limit is used up for now. Try again in a minute.");

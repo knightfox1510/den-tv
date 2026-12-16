@@ -66,6 +66,15 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:screenOrientation="landscape" />
 
+        <!-- Jarvis's answer panel: Find anything, What should I watch (FindActivity). -->
+        <activity
+            android:name=".FindActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="landscape" />
+
         <activity
             android:name=".MicAskActivity"
             android:exported="false"

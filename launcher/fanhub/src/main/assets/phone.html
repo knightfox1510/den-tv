@@ -387,6 +387,8 @@
       <label for="vaDay">Day volume: <b id="vaDayN"></b></label><input id="vaDay" type="range" min="1" max="15" style="width:100%">
       <label for="vaNight">Night volume: <b id="vaNightN"></b></label><input id="vaNight" type="range" min="1" max="15" style="width:100%">
       <div class="row"><div style="flex:1"><label for="vaFrom">Night from</label><input id="vaFrom" type="time"></div><div style="flex:1"><label for="vaTo">to</label><input id="vaTo" type="time"></div></div>
+      <label for="vaBrief">Brief (said on the first wake of the morning or evening: weather, air, today's matches, birthdays)</label>
+      <select id="vaBrief"><option value="both">Morning and evening</option><option value="morning">Morning only</option><option value="evening">Evening only</option><option value="off">Off</option></select>
       <label for="vaMode">At night</label><select id="vaMode"><option value="quiet">Speak at the night volume</option><option value="silent">Stay silent (answers to "Ask" only)</option></select>
       <p id="vaFixed" class="hint" hidden>This TV's volume is fixed (a soundbar or receiver sets it), so the voice speaks at whatever the TV is at.</p>
       <div class="row"><button id="vaTest" class="ghost">Hear it</button><button id="vaGn" class="ghost">Goodnight now</button></div>
@@ -468,7 +470,10 @@
       <p id="spText"></p>
       <div id="spList" class="stbars"></div>
       <button id="spOpen" class="ghost">Speed up on the TV</button><div id="spMsg" class="msg" role="status"></div>
-    </div></details>
+      <button id="spExport" class="ghost">Make a cleanyourtv list</button>
+      <p class="hint">After a week or so without problems, send it to cleanyourtv (github.com/Gathin23/cleanyourtv, an issue or a pull request) so TVs like yours get a tested list.</p>
+      <textarea id="spExportText" rows="8" readonly hidden style="font:12px monospace;margin-top:8px"></textarea>
+</div></details>
     <details class="card"><summary><span><b>Home screen</b><small>den-tv or the TV's own</small></span></summary><div class="in">
       <p>Opens the home screen setup on the TV, where you can make den-tv the home screen again or give Home back to the TV's own. It needs USB debugging on for a minute, and someone at the TV to choose Allow.</p>
       <button id="homeSetup" class="ghost">Open it on the TV</button><div id="homeMsg" class="msg" role="status"></div>
@@ -1191,7 +1196,7 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Search Arijit Singh on YouTube', 'Put the match on', 'Open the last app', 'What\'s the score?', 'Sleep in 30 minutes', 'Goodnight'];
+  const ASK = ['What should I watch?', 'Find The Bear', 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
@@ -1231,7 +1236,7 @@
     const max = parseInt(r.max_volume || '15', 10);
     ['vaDay', 'vaNight'].forEach((id) => { $(id).max = max; });
     $('vaDay').value = r.vol_day; $('vaNight').value = r.vol_night; $('vaDayN').textContent = r.vol_day; $('vaNightN').textContent = r.vol_night;
-    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet';
+    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet'; $('vaBrief').value = r.brief || 'both';
     $('vaFixed').hidden = r.fixed_volume !== '1';
     $('vaSum').textContent = r.on === '1' ? (r.name || 'On') + ' · ' + r.chat + (r.night_now === '1' ? ' · night' : '') : 'Off';
     try { vaPeople = JSON.parse(r.people_json || '{}'); } catch (e) { vaPeople = {}; }
@@ -1247,7 +1252,7 @@
   }
   $('vaOn').addEventListener('change', () => vaSave({ on: $('vaOn').checked }));
   $('vaName').addEventListener('change', () => vaSave({ name: $('vaName').value.trim() }));
-  ['vaChat', 'vaLang', 'vaMode'].forEach((id) => $(id).addEventListener('change', () => vaSave({ [{ vaChat: 'chat', vaLang: 'lang', vaMode: 'night_mode' }[id]]: $(id).value })));
+  ['vaChat', 'vaLang', 'vaMode', 'vaBrief'].forEach((id) => $(id).addEventListener('change', () => vaSave({ [{ vaChat: 'chat', vaLang: 'lang', vaMode: 'night_mode', vaBrief: 'brief' }[id]]: $(id).value })));
   [['vaDay', 'vol_day', 'vaDayN'], ['vaNight', 'vol_night', 'vaNightN']].forEach(([id, k, n]) => {
     $(id).addEventListener('input', () => { $(n).textContent = $(id).value; });
     $(id).addEventListener('change', () => vaSave({ [k]: parseInt($(id).value, 10) }));
@@ -1474,6 +1479,11 @@
     const box = $('spList'); box.innerHTML = '';
     r.apps.forEach((a) => { const d = el('div', 'approw'); d.appendChild(el('span', null, a.label)); d.appendChild(el('small', null, (a.off ? 'Off' : 'On') + (a.byDen ? ' · by den-tv' : '') + (a.note ? ' · ' + a.note : ''))); box.appendChild(d); });
   }
+  $('spExport').addEventListener('click', async () => {
+    const r = (await api('/api/speedup', { export: true })).json;
+    const box = $('spExportText'); box.hidden = false; box.value = r.text || r.error || 'Couldn\'t make it.';
+    box.select(); try { await navigator.clipboard.writeText(box.value); say($('spMsg'), 'Copied. Paste it into a cleanyourtv issue.'); } catch (e) { say($('spMsg'), 'Select it and copy.'); }
+  });
   $('spOpen').addEventListener('click', async () => { const r = (await api('/api/homesetup', { speed: true })).json; say($('spMsg'), r.ok ? 'It is open on the TV.' : (r.error || 'Couldn\'t open it.'), !r.ok); });
   async function loadUpdates() { showUpdates((await api('/api/update')).json); }
   $('upAuto').addEventListener('change', async () => showUpdates((await api('/api/update', { auto: $('upAuto').checked })).json));

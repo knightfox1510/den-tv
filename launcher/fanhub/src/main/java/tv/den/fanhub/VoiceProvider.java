@@ -24,6 +24,11 @@ public final class VoiceProvider extends ContentProvider {
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
         Bundle out = new Bundle();
+        GeminiUse.init(getContext());
+        if (ours() && "brief".equals(method)) {   // the morning or evening brief, for Home to say and show
+            try { out.putString("json", Brief.make(getContext(), System.currentTimeMillis()).toString()); } catch (Exception e) { out.putString("error", String.valueOf(e.getMessage())); }
+            return out;
+        }
         if (!ours() || !"tts".equals(method) || arg == null || arg.trim().isEmpty() || arg.length() > 600) { out.putString("error", "refused"); return out; }
         String key = Store.geminiKey(getContext());
         String voice = extras == null ? "" : extras.getString("voice", "");

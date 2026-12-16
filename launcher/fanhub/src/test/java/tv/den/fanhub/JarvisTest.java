@@ -120,6 +120,31 @@ public class JarvisTest {
         assertTrue(first("play arijit singh").getBoolean("or_search"));
     }
 
+    @Test public void findWatchBriefAndMemory() throws Exception {
+        assertEquals("find", first("find the bear").getString("do"));
+        assertEquals("the bear", first("find the bear").getString("q"));
+        assertEquals("pushpa 2", first("where can i watch pushpa 2").getString("q"));
+        assertEquals("panchayat", first("panchayat kahan dekh sakte hain").getString("q"));
+        assertEquals("suggest", first("what should I watch tonight").getString("do"));
+        assertEquals("funny", first("put on something funny").getString("mood"));
+        assertEquals("suggest", first("kya dekhun").getString("do"));
+        assertEquals("brief", first("brief me").getString("do"));
+        assertEquals("again", first("do that again").getString("do"));
+        assertEquals("resay", first("say that again").getString("do"));
+        assertEquals("history", first("what did I watch last night").getString("do"));
+        assertEquals(" last night", first("what did I watch last night").getString("when"));
+        assertEquals("last_app", first("go back to what I was watching").getString("do"));
+        assertEquals("next", first("play the next one").getString("key"));
+        assertEquals("search", first("search the bear").getString("do"));   // a plain search is still a search
+    }
+
+    @Test public void briefSpeaksTheWeather() {
+        assertEquals("In Thane it's 31 degrees and partly cloudy.", Brief.spokenWeather("Thane  31°  Partly cloudy  ·  33° / 26°"));
+        assertEquals("night", Memory.part(21));
+        assertEquals("morning", Memory.part(9));
+        assertEquals("afternoon", Memory.part(14));
+    }
+
     @Test public void leavesTheRestToGemini() throws Exception {
         assertNull(Jarvis.rules("tell me a joke about cricket", ""));
         assertNull(Jarvis.rules("", ""));

@@ -154,21 +154,22 @@ final class DenHoloView extends FrameLayout {
     static void poke() { lastInput = SystemClock.uptimeMillis(); }
 
     private void idle(Canvas c, long el) {
-        boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS;
-        idleK = idleForTest ? 1 : want ? Math.min(1, idleK + 0.02f) : 0;   // up slowly, back at once
+        Object[] brief = DenVoice.brief();
+        boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS || brief != null;
+        idleK = idleForTest ? 1 : want ? Math.min(1, idleK + (brief != null ? 0.06f : 0.02f)) : 0;   // up slowly, back at once
         float homeAlpha = 1 - 0.85f * idleK;
         if (homeBox != null && Math.abs(homeBox.getAlpha() - homeAlpha) > 0.01f) homeBox.setAlpha(homeAlpha);
         if (glassBand != null && Math.abs(glassBand.getAlpha() - homeAlpha) > 0.01f) glassBand.setAlpha(homeAlpha);
         if (idleK <= 0) return;
-        java.util.List<String[]> lines = DenWidgets.now(getContext());
         java.util.List<String[]> cards = new java.util.ArrayList<>();
-        for (String[] l : lines) if (cards.size() < 4) cards.add(l);
+        if (brief != null) { for (String[] l : (String[][]) brief[1]) cards.add(l); }
+        else for (String[] l : DenWidgets.now(getContext())) if (cards.size() < 4) cards.add(l);
         if (cards.isEmpty()) cards.add(new String[]{"YOUR WIDGETS", "Add markets, weather and more on the phone: Tweak → Your widgets"});
         t.setTypeface(mono);
         t.setLetterSpacing(0.3f);
         t.setTextSize(20);
         t.setColor(a(accent, idleK));
-        c.drawText("COMMAND CENTRE", 110, 790, t);
+        c.drawText(brief != null ? (String) brief[0] : "COMMAND CENTRE", 110, 790, t);
         t.setLetterSpacing(0);
         float w = (1700 - (cards.size() - 1) * 30f) / cards.size();
         int lit = (int) ((el / 2500) % cards.size());   // a scan light moves across the panels
@@ -249,10 +250,13 @@ final class DenHoloView extends FrameLayout {
             tail = tail * tail;
             float bx = vx + cm[0] * 300;
             float x1 = vx + (bx - vx) * tail, y1 = hz + (H - hz) * tail, x2 = vx + (bx - vx) * head, y2 = hz + (H - hz) * head;
-            p.setShader(new LinearGradient(x1, y1, x2, y2, 0, a(accent, 0.9f * (1 - f * 0.4f)), Shader.TileMode.CLAMP));
+            // The tail in three steps of light, brightest at the head (no gradient to make every frame).
             p.setStrokeWidth(1.5f + head * 4);
-            c.drawLine(x1, y1, x2, y2, p);
-            p.setShader(null);
+            for (int k = 0; k < 3; k++) {
+                float s0 = k / 3f, s1 = (k + 1) / 3f;
+                p.setColor(a(accent, 0.9f * (1 - f * 0.4f) * (0.25f + 0.375f * k)));
+                c.drawLine(x1 + (x2 - x1) * s0, y1 + (y2 - y1) * s0, x1 + (x2 - x1) * s1, y1 + (y2 - y1) * s1, p);
+            }
             p.setStyle(Paint.Style.FILL);
             p.setColor(a(0xffffffff, 0.8f * (1 - f * 0.5f)));
             c.drawCircle(x2, y2, 1.5f + head * 3.5f, p);
@@ -360,7 +364,7 @@ final class DenHoloView extends FrameLayout {
     private void glass(Canvas c, float x, float y, float w, float h) {
         r.set(x, y, x + w, y + h);
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(x, y, x + w, y + h, 0x8c08121e, 0x5c08121e, Shader.TileMode.CLAMP));
+        p.setShader(glassShader(x, y, w, h));
         c.drawRoundRect(r, 18, 18, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
@@ -373,6 +377,20 @@ final class DenHoloView extends FrameLayout {
         float b = 22;
         c.drawLine(x, y + b, x, y, p); c.drawLine(x, y, x + b, y, p);
         c.drawLine(x + w - b, y + h, x + w, y + h, p); c.drawLine(x + w, y + h, x + w, y + h - b, p);
+    }
+
+    private final java.util.Map<String, LinearGradient> glassShaders = new java.util.HashMap<>();
+
+    /** A panel's glass gradient, kept per size and place (the panels don't move, so it's made once). */
+    private LinearGradient glassShader(float x, float y, float w, float h) {
+        String k = Math.round(x) + "," + Math.round(y) + "," + Math.round(w) + "," + Math.round(h);
+        LinearGradient g = glassShaders.get(k);
+        if (g == null) {
+            if (glassShaders.size() > 24) glassShaders.clear();
+            g = new LinearGradient(x, y, x + w, y + h, 0x8c08121e, 0x5c08121e, Shader.TileMode.CLAMP);
+            glassShaders.put(k, g);
+        }
+        return g;
     }
 
     private void label(Canvas c, String text, float x, float y, int colour) {

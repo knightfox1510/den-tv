@@ -84,6 +84,7 @@ final class GeminiVoice {
         try {
             try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
             int code = c.getResponseCode();
+            GeminiUse.add("speech", code == 429);
             if (code / 100 != 2) throw new IOException("Gemini voice answered HTTP " + code);
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();

@@ -22,7 +22,8 @@ final class Keys {
     static final String[][] SERVICES = {
             {"gemini", "Gemini", "Describe a look: Gemini designs new looks and can paint their wallpapers.", "https://aistudio.google.com/app/apikey"},
             {"football", "football-data.org", "Football scores during play, goal moments, and league tables in the Fan Hub.", "https://www.football-data.org/client/register"},
-            {"cricket", "CricketData.org", "Cricket scores during play, and moments for sixes and fifties.", "https://cricketdata.org/"}};
+            {"cricket", "CricketData.org", "Cricket scores during play, and moments for sixes and fifties.", "https://cricketdata.org/"},
+            {"tmdb", "TMDB", "Find anything: ask Jarvis where a film or show streams, and open it in that app. Free: make an account, then Settings → API.", "https://www.themoviedb.org/settings/api"}};
     private static final long RECHECK = 24 * 3_600_000L;
 
     private Keys() {}
@@ -82,6 +83,8 @@ final class Keys {
             }
             if (s[0].equals("gemini")) {
                 row.put("model", Store.geminiModel(ctx));
+                GeminiUse.init(ctx);
+                if (!GeminiUse.summary().isEmpty() && row.has("message")) row.put("message", row.optString("message") + " Used " + GeminiUse.summary() + ".");
                 if (prefs(ctx).contains("pictures")) row.put("pictures", prefs(ctx).getBoolean("pictures_ok", false)).put("picturesNote", prefs(ctx).getString("pictures", ""));
             }
             out.put(row);
@@ -121,6 +124,14 @@ final class Keys {
                     record(ctx, id, false, explain(id, String.valueOf(e.getMessage())));
                 }
                 break;
+            case "tmdb":
+                try {
+                    Tmdb.get(key, "configuration");
+                    record(ctx, id, true, "Working: TMDB answered.");
+                } catch (IOException | JSONException e) {
+                    record(ctx, id, false, explain(id, String.valueOf(e.getMessage())));
+                }
+                break;
             default:
         }
     }
@@ -128,7 +139,7 @@ final class Keys {
     /** A service's error in words a person can act on. */
     static String explain(String id, String error) {
         String e = error.toLowerCase(java.util.Locale.ROOT);
-        String name = id.equals("football") ? "football-data.org" : id.equals("cricket") ? "CricketData.org" : "Gemini";
+        String name = id.equals("football") ? "football-data.org" : id.equals("cricket") ? "CricketData.org" : id.equals("tmdb") ? "TMDB" : "Gemini";
         if (e.contains("http 400") || e.contains("http 401") || e.contains("http 403") || e.contains("invalid") || e.contains("api key"))
             return name + " refused this key. Copy it again from your account there, or make a new one.";
         if (e.contains("http 429") || e.contains("limit") || e.contains("blocked for"))

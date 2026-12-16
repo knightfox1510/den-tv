@@ -469,7 +469,7 @@ final class FanHub {
      */
     static String cleanKey(String raw) {
         String v = raw == null ? "" : raw.replaceAll("[\\s\\p{Z}\\p{Cf}\\p{Cc}]", "").replaceAll("^[\"'`]+|[\"'`]+$", "");
-        return v.matches("[\\x21-\\x7e]{8,200}") ? v : "";
+        return v.matches("[\\x21-\\x7e]{8,400}") ? v : "";
     }
 
     // ---- recent form and the league table ------------------------------------------------------------------------

@@ -213,6 +213,37 @@ final class Speedup {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("similar", l.folder).apply();
     }
 
+    /**
+     * What den-tv switched off on this TV, written as a cleanyourtv debloat.txt (its examples/<tv>/debloat.txt format),
+     * to send to cleanyourtv once it has run for a while without trouble: the TV's model, device and maker, Android
+     * version and firmware, which list it came from, and each app with its name.
+     */
+    static String export(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        StringBuilder b = new StringBuilder();
+        b.append("# ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (ro.product.model \"").append(Build.MODEL)
+                .append("\", device ").append(Build.DEVICE).append(", manufacturer ").append(Build.MANUFACTURER).append(", board ").append(Build.BOARD)
+                .append("),\n# Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append("), firmware ").append(Build.DISPLAY).append(".\n");
+        String similar = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("similar", ""), tested = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tv", "");
+        if (!similar.isEmpty()) b.append("# Started from the similar TV ").append(similar).append(" (den-tv's Similar TV option), only its parts that are the same on every Android TV.\n");
+        else if (!tested.isEmpty()) b.append("# Started from ").append(tested).append(".\n");
+        b.append("# Switched off by den-tv's Fan Hub; Home, the inputs, Settings and the keyboard were left alone.\n");
+        b.append("# Tested: <how long, reboots, HDMI inputs, apps opening: fill this in before sending>\n\n");
+        Set<String> off = switchedOff(ctx);
+        if (off.isEmpty()) return b.append("# Nothing switched off by den-tv on this TV yet.\n").toString();
+        java.util.List<String> sorted = new ArrayList<>(off);
+        java.util.Collections.sort(sorted);
+        for (String pkg : sorted) {
+            String label;
+            try { label = String.valueOf(pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS).loadLabel(pm)); }
+            catch (PackageManager.NameNotFoundException e) { label = "not on this TV any more"; }
+            b.append(pkg);
+            for (int i = pkg.length(); i < 44; i++) b.append(' ');
+            b.append("# ").append(label).append('\n');
+        }
+        return b.toString();
+    }
+
     /** How many of the list's apps are on this TV and switched off already. */
     static int alreadyOff(Context ctx, TvList list) {
         PackageManager pm = ctx.getPackageManager();
