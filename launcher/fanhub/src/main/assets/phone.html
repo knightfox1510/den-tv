@@ -220,7 +220,7 @@
 
   <!-- ===== People ===== -->
   <section id="t-people" data-tab hidden>
-    <p>Who's watching. Each person has their own look and name on Home. A guest sees only looks for everyone, no scores and no name, and the TV goes back to the first person when it sleeps.</p>
+    <p>Who's watching. Each person has their own look and name on Home. A guest sees only looks for everyone, no scores and no name, and the TV goes back to the first person when it sleeps. Or tell Jarvis: "I'm Riya" or "Riya is watching". Each person has their own habits, list and suggestions.</p>
     <div id="people"></div>
     <details class="card"><summary><span><b>Private profile</b><small>PIN-locked, for your own photos</small></span></summary><div class="in">
       <p>Photos added while it's on show only while it's on. It needs its PIN to switch to, never shows on the TV's Watching tile, and the TV leaves it when it sleeps.</p>
@@ -416,6 +416,13 @@
       <button id="speedGo">Run a speed test</button>
       <div id="netMsg" class="msg" role="status"></div>
     </div></details>
+    <details class="card" id="wlCard"><summary><span><b>My list</b><small id="wlSum">Watchlist: new episodes and arrivals</small></span></summary><div class="in">
+      <p>Films and shows to keep an eye on. Jarvis says when a show has a new episode or season, or a film comes to a streaming service in India, and it goes in the brief. Or say "add The Bear to my list".</p>
+      <div class="row"><input id="wlAdd" placeholder="A film or show" maxlength="100"><button id="wlAddGo" style="flex:none;width:auto">Add</button></div>
+      <div id="wlItems"></div>
+      <button id="wlCheck" class="ghost">Check for news now</button>
+      <div id="wlMsg" class="msg" role="status"></div>
+    </div></details>
     <details class="card" id="liveCard"><summary><span><b>Keys and live data</b><small id="liveSum">Gemini, live scores</small></span></summary><div class="in">
       <p>Free keys add more: Gemini designs looks, and the score keys bring scores during play and the goal and six moments. Keys stay on the TV; this page only ever sees their last four characters.</p>
       <div id="keyList"></div>
@@ -457,7 +464,10 @@
     </div></details>
     <details class="card"><summary><span><b>Paired phones</b><small id="phSum"></small></span></summary><div class="in">
       <div id="phones"></div>
-      <p style="margin-top:8px">To pair another phone, open the Fan Hub on the TV and scan its code.</p>
+      <p style="margin-top:8px">To pair another phone, open the Fan Hub on the TV and scan its code. A phone that belongs to someone asks Jarvis as them: their list, their habits, their suggestions.</p>
+      <label class="toggle"><span>Welcome home<small>When a phone marked for it comes back to the Wi-Fi after 20 minutes away, and the TV has been asleep, the TV wakes quietly and says welcome home and the brief, as that phone's person. Once an evening per phone.</small></span><input type="checkbox" id="whOn"></label>
+      <div class="row"><div><label for="whFrom">From</label><input type="time" id="whFrom"></div><div><label for="whTo">To</label><input type="time" id="whTo"></div></div>
+      <button id="whSave" class="ghost">Save welcome home</button><div id="whMsg" class="msg" role="status"></div>
     </div></details>
     <details class="card"><summary><span><b>Updates</b><small id="upSum"></small></span></summary><div class="in">
       <p id="upText"></p>
@@ -1196,7 +1206,7 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['What should I watch?', 'Find The Bear', 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
+  const ASK = ['What should I watch?', 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
@@ -1518,15 +1528,42 @@
     $('saveKids').onclick = async () => { const r = await api('/api/timers', { kids: { on: $('kidsOn').checked, minutes: +$('kidsMin').value || 60, apps: picked } }); say($('kidsMsg'), r.json.ok ? 'Saved.' : 'Couldn\'t save.', !r.json.ok); loadTv(); };
     $('quietOn').checked = tm.quiet.on; $('qFrom').value = tm.quiet.from.padStart(5, '0'); $('qTo').value = tm.quiet.to.padStart(5, '0'); $('qCap').value = tm.quiet.cap; $('qCapV').textContent = tm.quiet.cap;
     $('quietSum').textContent = tm.quiet.on ? tm.quiet.from + '–' + tm.quiet.to + ' · up to ' + tm.quiet.cap + '%' : 'Off';
-    const ph = (await api('/api/phones')).json.phones || [];
-    $('phSum').textContent = ph.length + (ph.length === 1 ? ' phone' : ' phones');
+    const phr = (await api('/api/phones')).json, ph = phr.phones || [], folks = (phr.people || []).filter((x) => !x.guest && !x.private), wh = phr.welcome || {};
+    $('phSum').textContent = ph.length + (ph.length === 1 ? ' phone' : ' phones') + (wh.on ? ' · welcome home on' : '');
+    $('whOn').checked = !!wh.on; $('whFrom').value = (wh.from || '17:00').padStart(5, '0'); $('whTo').value = (wh.to || '23:00').padStart(5, '0');
+    $('whSave').onclick = async () => { const r = await api('/api/phones', { welcome_on: $('whOn').checked, from: $('whFrom').value, to: $('whTo').value });
+      say($('whMsg'), r.json.phones ? ($('whOn').checked ? 'Saved. Mark the phones to welcome below.' : 'Welcome home is off.') : 'Couldn\'t save.', !r.json.phones); };
     const pb = $('phones'); pb.innerHTML = '';
-    ph.forEach((p) => { const row = el('div', 'toggle'); const span = el('span', null, p.name + (p.me ? ' (this phone)' : ''));
-      span.appendChild(el('small', null, p.when ? 'Paired ' + new Date(p.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Paired'));
+    ph.forEach((p) => { const box = el('div'); box.style.cssText = 'border-bottom:1px solid var(--line,#ffffff1a);padding:8px 0';
+      const row = el('div', 'toggle'); row.style.borderBottom = '0'; const span = el('span', null, p.name + (p.me ? ' (this phone)' : ''));
+      span.appendChild(el('small', null, (p.when ? 'Paired ' + new Date(p.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Paired') + (p.home ? ' · home now' : '')));
       const b = el('button', 'ghost', 'Unpair'); b.style.width = 'auto'; b.style.margin = '0';
       b.onclick = async () => { if (!confirm('Unpair ' + p.name + '?')) return; await api('/api/phones', { forget: p.id }); if (!p.me) loadTv(); };
-      row.appendChild(span); row.appendChild(b); pb.appendChild(row); });
+      row.appendChild(span); row.appendChild(b); box.appendChild(row);
+      const opts = el('div', 'row'); opts.style.cssText = 'align-items:center;margin:0';
+      const sel = el('select'); sel.setAttribute('aria-label', 'Whose phone'); sel.appendChild(new Option('Nobody in particular', ''));
+      folks.forEach((f) => sel.appendChild(new Option(f.name + '\'s phone', f.id))); sel.value = p.person || '';
+      sel.onchange = async () => { await api('/api/phones', { set: p.id, person: sel.value }); };
+      const wl = el('label', 'toggle'); wl.style.cssText = 'border:0;padding:0;flex:none;gap:8px'; wl.appendChild(el('span', null, 'Welcome'));
+      const wc = el('input'); wc.type = 'checkbox'; wc.checked = !!p.welcome; wc.onchange = async () => { await api('/api/phones', { set: p.id, welcome: wc.checked }); loadTv(); };
+      wl.appendChild(wc); opts.appendChild(sel); opts.appendChild(wl); box.appendChild(opts); pb.appendChild(box); });
+    loadList();
   }
+  // ---- My list (watchlist) ----
+  async function loadList(r) {
+    const j = r || (await api('/api/watchlist')).json, box = $('wlItems'); box.innerHTML = '';
+    const items = j.items || [], fresh = items.filter((x) => x.line.startsWith('NEW')).length;
+    $('wlSum').textContent = !j.tmdb ? 'Needs a free TMDB key (Keys and live data)' : items.length ? items.length + ' on the list' + (fresh ? ' · ' + fresh + ' new' : '') : 'Empty';
+    items.forEach((x) => { const row = el('div', 'toggle'); row.style.alignItems = 'center';
+      if (x.poster) { const im = el('img'); im.src = x.poster; im.alt = ''; im.style.cssText = 'width:40px;height:60px;object-fit:cover;border-radius:6px;flex:none;margin-right:10px'; row.appendChild(im); }
+      const sp = el('span', null, x.title + (x.year ? ' (' + x.year + ')' : '')); sp.style.flex = '1'; sp.appendChild(el('small', null, x.line)); row.appendChild(sp);
+      const b = el('button', 'ghost', 'Remove'); b.style.cssText = 'width:auto;margin:0;flex:none';
+      b.onclick = async () => { const r2 = await api('/api/watchlist', { remove: x.key }); loadList(r2.json); };
+      row.appendChild(b); box.appendChild(row); });
+  }
+  $('wlAddGo').onclick = async () => { const q = $('wlAdd').value.trim(); if (!q) return; say($('wlMsg'), 'Looking it up…');
+    const r = await api('/api/watchlist', { add: q }); say($('wlMsg'), r.json.ok ? r.json.msg : (r.json.error || 'Couldn\'t add it.'), !r.json.ok); if (r.json.ok) { $('wlAdd').value = ''; loadList(r.json); } };
+  $('wlCheck').onclick = async () => { say($('wlMsg'), 'Asking TMDB…'); const r = await api('/api/watchlist', { check: true }); say($('wlMsg'), r.json.msg || 'Done.'); loadList(r.json); };
   $('liveCard').addEventListener('toggle', async () => { if ($('liveCard').open) loadLive(); });
   // Keys: one row each, with what it unlocks, its state (working, a problem and why, not added), its last four
   // characters, and Test / Replace / Remove. The TV checks them when saved, when used, and once a day.

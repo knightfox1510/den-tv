@@ -55,7 +55,7 @@ final class Api {
             NEW_PHOTO = Uri.parse(L + "photos/new");
     private static final Set<String> PATHS = new HashSet<>(Arrays.asList("/api/remote", "/api/apps", "/api/app", "/api/launch",
             "/api/inputs", "/api/input", "/api/watchnow", "/api/override", "/api/photos", "/api/tv", "/api/speedtest", "/api/clean",
-            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic"));
+            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic", "/api/watchlist"));
 
     private final Context ctx;
     private final PhoneServer server;
@@ -106,7 +106,13 @@ final class Api {
             case "/api/ask": {
                 String q = in.optString("text").trim();
                 if (q.isEmpty()) return fail("Say or type something first.");
-                return Jarvis.ask(ctx, q.length() > 300 ? q.substring(0, 300) : q);
+                People.asking(Presence.personOf(ctx, token));   // a phone that belongs to someone asks as them
+                try { return Jarvis.ask(ctx, q.length() > 300 ? q.substring(0, 300) : q); }
+                finally { People.asking(null); }
+            }
+            case "/api/watchlist": {
+                People.asking(Presence.personOf(ctx, token));
+                try { return watchlist(in); } finally { People.asking(null); }
             }
             case "/api/assistant": return assistant(in);
             case "/api/mic": return in.optBoolean("test") ? MicTest.run(ctx) : MicTest.status(ctx);
@@ -932,8 +938,46 @@ final class Api {
     // ---- paired phones -------------------------------------------------------------------------------------------
 
     /** Lists the phones (each by a short id, never its key); forget=id unpairs one, name renames this phone. */
+    /** The watchlist: GET it; {add: a title} finds it on TMDB and adds it; {remove: "type:id"}; {check: true} asks TMDB now. */
+    private JSONObject watchlist(JSONObject in) throws JSONException {
+        String key = Keys.key(ctx, "tmdb");
+        String msg = "";
+        if (in.has("add")) {
+            if (key.isEmpty()) return fail("Add a free TMDB key first: TV → Keys and live data.");
+            String r = Jarvis.listAdd(ctx, in.optString("add"), false);
+            if (r.startsWith("no:")) return fail(r.substring(3));
+            msg = r.startsWith("say:") ? r.substring(4) : "Added.";
+        }
+        if (in.has("remove")) msg = Watchlist.remove(ctx, in.optString("remove")).isEmpty() ? "It wasn't on the list." : "Removed.";
+        if (in.optBoolean("check")) {
+            List<String> news = Watchlist.check(ctx, System.currentTimeMillis(), true);
+            msg = news.isEmpty() ? "Checked: nothing new." : String.join(" ", news);
+        }
+        long now = System.currentTimeMillis();
+        People.P who = People.who(ctx);
+        JSONArray items = new JSONArray();
+        for (JSONObject x : Watchlist.forPerson(ctx, People.key(who), now)) items.put(new JSONObject(x.toString()).put("key", Watchlist.key(x)).put("line", Watchlist.line(x, now)));
+        return new JSONObject().put("ok", true).put("items", items).put("tmdb", !key.isEmpty()).put("msg", msg).put("who", who == null ? "" : who.name);
+    }
+
     private JSONObject phones(JSONObject in, String token) throws JSONException {
         JSONObject all = server.phones();
+        if (in.has("welcome_on") || in.has("from") || in.has("to")) {
+            JSONObject w = new JSONObject();
+            if (in.has("welcome_on")) w.put("on", in.optBoolean("welcome_on"));
+            if (in.has("from")) w.put("from", in.optString("from"));
+            if (in.has("to")) w.put("to", in.optString("to"));
+            Presence.set(ctx, w);
+        }
+        if (in.has("set")) {
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+                String t = it.next();
+                if (!id(t).equals(in.optString("set"))) continue;
+                Presence.setPhone(ctx, t, in.has("person") ? in.optString("person") : null, in.has("welcome") ? in.optBoolean("welcome") : null);
+                break;
+            }
+            all = server.phones();
+        }
         if (in.has("forget")) {
             for (Iterator<String> it = all.keys(); it.hasNext(); ) {
                 String t = it.next();
@@ -946,9 +990,10 @@ final class Api {
             String t = it.next();
             JSONObject p = all.optJSONObject(t);
             list.put(new JSONObject().put("id", id(t)).put("name", p == null ? "A phone" : p.optString("name")).put("when", p == null ? 0 : p.optLong("when"))
-                    .put("me", t.equals(token)));
+                    .put("me", t.equals(token)).put("person", p == null ? "" : p.optString("person")).put("welcome", p != null && p.optBoolean("welcome"))
+                    .put("home", Presence.home(ctx, t)));
         }
-        return new JSONObject().put("phones", list);
+        return new JSONObject().put("phones", list).put("welcome", Presence.settings(ctx)).put("people", people().optJSONArray("people"));
     }
 
     private static String id(String token) {

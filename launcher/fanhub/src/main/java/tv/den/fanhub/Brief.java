@@ -54,6 +54,13 @@ final class Brief {
                         : on ? t.topLine.replace(" v ", " versus ") + (t.live ? " is live now." : " is on now.") : t.topLine.replace(" v ", " versus ") + " starts at " + at + ".");
             }
         }
+        // News from the watchlist in the last day and a half: a new episode, a film that just arrived.
+        int n = 0;
+        for (JSONObject x : Watchlist.news(ctx, now, 36 * 3600_000L)) {
+            if (n++ >= 2) break;
+            items.put(item("ON YOUR LIST", x.optString("news")));
+            say.append(' ').append(x.optString("news"));
+        }
         // Birthdays and countdowns within the week.
         for (String[] l : lines) {
             if (!(l[0].equals("COMING UP") || l[0].equals("COUNTDOWN"))) continue;

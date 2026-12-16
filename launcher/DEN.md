@@ -265,6 +265,23 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   from what you usually watch at this time of day ("put on something funny" works), then your usual apps.
 - **Short-term memory** (Fan Hub `Memory`, kept for about 8 days, on the TV only): "again", "say that again", "what
   did I watch last night?", "go back to what I was watching". It counts minutes per app by morning, afternoon and night.
+- **My list** (Fan Hub `Watchlist`; phone: TV → My list; or "add The Bear to my list", "add this to my list" after
+  a find, "remind me when Dune 3 is out", "take X off my list", "what's on my list"). Needs the TMDB key. A few times a
+  day it asks TMDB about each title: a new episode or season of a show, or a film (or show) arriving on a streaming
+  service in India. The news is said once while the TV is on, goes in the brief ("ON YOUR LIST") and comes first in
+  "What should I watch?". Each title remembers who added it. The Find panel has a "+ My list" button.
+- **Different people** (Fan Hub `People`): Home's people, for Jarvis. Watch time is kept per person (Memory), so
+  "what did I watch last night?" and "What should I watch?" are about whoever is watching (everyone's, until they
+  have their own). "I'm Riya", "Riya is watching" or "main Riya hoon" switches Home to them (not the private person:
+  that takes the PIN); "who's watching?" says who. A paired phone can belong to someone (phone: TV → Paired phones),
+  and then everything asked from it is theirs: their list, their habits, their suggestions.
+- **Welcome home** (Fan Hub `Presence`, `PresenceAlarm`; phone: TV → Paired phones → Welcome home, off unless
+  switched on, then per phone). From 45 minutes before the hours (5 to 11 pm unless changed) it looks for the marked
+  phones every two minutes at the address each last used for the phone app: a ping, and a knock on the port iPhones
+  keep open. A phone away for 20 minutes or more that comes back while the TV has been asleep for 20 minutes wakes the
+  TV (a screen wake lock), switches Home to that phone's person and brings Home up; Home says "Welcome home, Riya"
+  and the brief, at the voice's usual volume. Once an evening per phone. It only works if the TV keeps its Wi-Fi on
+  while asleep, and a phone that changes its address or sleeps deeply can be missed or seen late.
 - **Gemini usage** (`GeminiUse`): today's text and speech requests, and when Google last said "too many", on the
   Command Centre's GEMINI chip.
 - **A cleanyourtv list from this TV** (phone: Speed up → Make a cleanyourtv list): the model, board, Android and

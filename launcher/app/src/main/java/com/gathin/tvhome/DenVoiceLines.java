@@ -40,6 +40,15 @@ final class DenVoiceLines {
                     "Powered up and ready. {greet}, {name}.",
                     "Good to be back online. {greet}{,addr}.",
                     "Boot sequence complete. What shall we watch{,addr}?")),
+            Map.entry("welcome", List.of(
+                    "Welcome home, {name}.",
+                    "Welcome home, {name}. I saw you come in.",
+                    "Ah, {name}. Welcome home.",
+                    "{greet}, {name}, and welcome home.",
+                    "Welcome back, {name}. The house missed you.")),
+            Map.entry("welcome_hi", List.of(
+                    "घर पर स्वागत है, {name}।",
+                    "{greet}, {name}। घर पर स्वागत है।")),
             Map.entry("boot_hi", List.of(
                     "सभी सिस्टम तैयार हैं। {greet}, {name}।",
                     "स्टार्ट-अप पूरा हुआ। {greet}{,addr}।")),

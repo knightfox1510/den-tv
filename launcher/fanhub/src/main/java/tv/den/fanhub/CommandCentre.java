@@ -42,7 +42,7 @@ import java.util.Map;
 
 /**
  * The Fan Hub as a command centre: everything on it can be picked with the remote. Matches and episodes (OK puts it
- * on), your widgets (OK fetches them again), quick actions (ask Jarvis, looks, sleep timers, free up memory, speed up,
+ * on), your widgets (OK fetches them again), quick actions (ask Jarvis, looks, sleep timers, what to watch, my list, free up memory, speed up,
  * voice and mic tests, updates, Wi-Fi, pairing a phone) and the TV's health along the bottom. Laid out on a
  * 1920x1080 stage, scaled to the screen.
  */
@@ -121,7 +121,7 @@ final class CommandCentre {
                 {"Ask Jarvis", "Type or say a command"}, {"Looks", "Change the look on Home"},
                 {"Sleep in 30 min", "Then the TV switches off"}, {"Sleep in 60 min", "Then the TV switches off"},
                 {"Free up memory", "Close apps in the background"}, {"Speed up this TV", "Switch off background apps"},
-                {"Test the voice", "Jarvis says hello"}, {"Mic test", "For a USB microphone"},
+                {"What to watch?", "Ideas for right now"}, {"My list", "Watchlist and news"},
                 {"Updates", "Check, or install one waiting"}, {"Wi-Fi", "The TV's network settings"},
                 {"Pair a phone", "QR code and pairing code"}, {"Classic view", "The Fan Hub's dashboard"}};
         for (int i = 0; i < acts.length; i += 2) {
@@ -221,6 +221,11 @@ final class CommandCentre {
     private void action(String name) {
         switch (name) {
             case "Ask Jarvis": ask(); break;
+            case "What to watch?": case "My list": {
+                String q = name.equals("My list") ? "what's on my list" : "what should i watch";
+                new Thread(() -> { try { Jarvis.ask(a, q); } catch (Exception ignored) { } }).start();
+                break;
+            }
             case "Looks": open(new Intent().setClassName("tv.den.launcher", "com.gathin.tvhome.DenLooksActivity")); break;
             case "Sleep in 30 min": case "Sleep in 60 min": {
                 int m = name.contains("30") ? 30 : 60;

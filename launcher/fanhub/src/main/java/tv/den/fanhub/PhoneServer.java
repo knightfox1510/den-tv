@@ -310,6 +310,7 @@ final class PhoneServer {
             }
             String token = token(r.cookie);
             if (!paired(token)) { json(c, 401, new JSONObject().put("error", "pair").put("open", pairingOpen())); return; }
+            Presence.seen(ctx, token, c.getInetAddress().getHostAddress());   // for welcome home: where this phone is
             if (r.method.equals("GET") && r.path.equals("/api/state")) {
                 Setup su = setup;
                 if (su != null) su.step("phone");

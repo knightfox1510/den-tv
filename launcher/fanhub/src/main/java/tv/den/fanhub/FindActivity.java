@@ -30,7 +30,7 @@ import java.net.URL;
 /**
  * Jarvis's answer panel, over whatever is on: "Find anything" (a title, its poster and the services that have it,
  * each button opening it in that app on this TV) and "What should I watch?" (a few suggestions, each with a button).
- * extras: "json" {heading, items: [{title, line, poster, actions: [{label, pkg, q, find}]}]}. Back closes it.
+ * extras: "json" {heading, items: [{title, line, poster, actions: [{label, pkg, q, find, list_add, list_remove}]}]}. Back closes it.
  */
 public final class FindActivity extends Activity {
     static final String EXTRA_JSON = "json";
@@ -80,7 +80,8 @@ public final class FindActivity extends Activity {
             JSONArray acts = it.optJSONArray("actions");
             for (int k = 0; acts != null && k < acts.length() && k < 4; k++) {
                 JSONObject a = acts.optJSONObject(k);
-                boolean on = !a.optString("pkg").isEmpty() || !a.optString("find").isEmpty() || !a.optString("q").isEmpty();
+                boolean on = !a.optString("pkg").isEmpty() || !a.optString("find").isEmpty() || !a.optString("q").isEmpty()
+                        || !a.optString("list_add").isEmpty() || !a.optString("list_remove").isEmpty();
                 Button b = button(a.optString("label"), on);
                 b.setEnabled(on);
                 b.setOnClickListener(v -> act(a));
@@ -103,11 +104,21 @@ public final class FindActivity extends Activity {
     }
 
     private void act(JSONObject a) {
-        String pkg = a.optString("pkg"), q = a.optString("q"), find = a.optString("find");
+        String pkg = a.optString("pkg"), q = a.optString("q"), find = a.optString("find"), add = a.optString("list_add"), remove = a.optString("list_remove");
         new Thread(() -> {
             boolean ok;
             try {
-                if (!find.isEmpty()) { Jarvis.ask(this, "find " + find); ok = true; }
+                if (!add.isEmpty()) {
+                    JSONObject hit = new JSONObject(add);
+                    String r = Watchlist.add(this, hit, People.current(this), null) ? "Added " + hit.optString("title") + " to the list. I'll keep an eye on it."
+                            : hit.optString("title") + " is already on the list.";
+                    Jarvis.say(this, r, "");
+                    runOnUiThread(() -> Toast.makeText(this, r, Toast.LENGTH_LONG).show());
+                    new Thread(() -> Watchlist.check(this, System.currentTimeMillis(), true)).start();   // note where it stands now
+                    ok = true;
+                }
+                else if (!remove.isEmpty()) { ok = !Watchlist.remove(this, remove).isEmpty(); }
+                else if (!find.isEmpty()) { Jarvis.ask(this, "find " + find); ok = true; }
                 else if (!pkg.isEmpty()) ok = Tmdb.open(this, pkg, q);
                 else ok = Voice.search(this, q, "tv") != null;
             } catch (Exception e) { ok = false; }

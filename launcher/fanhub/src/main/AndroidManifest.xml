@@ -11,6 +11,9 @@
     <uses-permission android:name="tv.den.permission.LOOKS" />
     <!-- The phone app keeps running while the TV is on (PhoneService), and comes back after a restart. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Welcome home: a look for phones every two minutes in the evening, and waking the screen when one comes home. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Close background apps" and the Wi-Fi strength on the phone's TV page. -->
@@ -139,6 +142,10 @@
         <!-- How an update install went (Updater). -->
         <receiver
             android:name=".UpdateReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PresenceAlarm"
             android:exported="false" />
 
         <!-- Makes den-tv the home screen from the TV itself (HomeSetup over Adb). Exported so the TV's shell can

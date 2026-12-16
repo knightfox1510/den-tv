@@ -207,6 +207,8 @@ final class Jarvis {
      */
     static JSONObject memoryAndFind(String t) throws JSONException {
         Matcher m;
+        JSONObject l = listAndPeople(t);
+        if (l != null) return l;
         if ((m = Pattern.compile("^(find|find me|where can i (watch|stream|see)|where to watch|which app has|is there|search for where to watch)\\s+(.+?)( streaming| playing| available)?$").matcher(t)).find()
                 && !m.group(3).matches("(something|anything)( .*)?"))
             return act("find").put("q", m.group(3));
@@ -223,6 +225,35 @@ final class Jarvis {
             return act("history").put("when", m.group(4) == null ? " today" : m.group(4)).put("q", "");
         if (t.matches("(go back to|continue|resume) (what i was watching|watching|my show)|where was i|continue watching")) return act("last_app");
         if (t.matches("play the next one|the next one|next please")) return act("media").put("key", "next");
+        return null;
+    }
+
+    /**
+     * The watchlist and who's watching: "add The Bear to my list", "add this to my list" (the last thing found),
+     * "remind me when Dune 3 is out", "take X off my list", "what's on my list", "I'm Riya", "Riya is watching",
+     * "who's watching". Null otherwise.
+     */
+    /** "I'm bored" isn't someone called Bored. */
+    private static final List<String> NOT_NAMES = List.of("bored", "hungry", "tired", "back", "home", "sleepy", "done", "here", "ready", "sick", "cold", "hot",
+            "fine", "ok", "okay", "good", "sad", "happy", "lost", "confused", "leaving", "going", "off", "out", "busy", "awake", "up", "watching", "listening", "sorry");
+
+    static JSONObject listAndPeople(String t) throws JSONException {
+        Matcher m;
+        String list = "(my |the |our )?(watch ?list|list)";
+        if ((m = Pattern.compile("^(add|put|save) (.+?) (to|on|in) " + list + "$").matcher(t)).find()) return act("list_add").put("q", m.group(2));
+        if ((m = Pattern.compile("^(add|save) (it|this|that) to " + list + "$").matcher(t)).find()) return act("list_add").put("q", "this");
+        if ((m = Pattern.compile("^(remind me|tell me|let me know) when (.+?) (is out|comes out|is streaming|is on|arrives|releases)$").matcher(t)).find())
+            return act("list_add").put("q", m.group(2));
+        if ((m = Pattern.compile("^(.+?) (ko )?(meri |my )?list (mein|me) (daalo|dalo|add karo|jodo)$").matcher(t)).find()) return act("list_add").put("q", m.group(1));
+        if ((m = Pattern.compile("^(remove|delete|take|drop) (.+?) (from|off) " + list + "$").matcher(t)).find()) return act("list_remove").put("q", m.group(2));
+        if (t.matches("(what'?s|what is) on " + list + "|(show|open)( me)? " + list + "|my (watch ?list|list)|anything new( on my list)?|what'?s new on " + list + "|meri list( dikhao)?"))
+            return act("list_show");
+        if (t.matches("who'?s watching|who is watching( now)?|kaun dekh raha hai")) return act("who");
+        if ((m = Pattern.compile("^(i'?m|i am|this is|it'?s) ([a-z]+),? (here|watching|watching now)$").matcher(t)).find()) return act("person").put("name", m.group(2));
+        if ((m = Pattern.compile("^(i'?m|i am) ([a-z]+)$").matcher(t)).find() && !NOT_NAMES.contains(m.group(2))) return act("person").put("name", m.group(2));
+        if ((m = Pattern.compile("^([a-z]+) is watching( now)?$").matcher(t)).find()) return act("person").put("name", m.group(1));
+        if ((m = Pattern.compile("^(switch|change) to ([a-z]+)'?s? profile$|^([a-z]+)'s profile$").matcher(t)).find()) return act("person").put("name", m.group(2) != null ? m.group(2) : m.group(3));
+        if ((m = Pattern.compile("^(main|mai|mein) ([a-z]+) (hoon|hu|hun)$").matcher(t)).find()) return act("person").put("name", m.group(2));
         return null;
     }
 
@@ -270,7 +301,9 @@ final class Jarvis {
                 + "{\"do\":\"scroll\",\"dir\":\"up|down|left|right\",\"ms\":700} (keeps moving until stop), {\"do\":\"seek\",\"dir\":\"forward|back\",\"seconds\":n}, "
                 + "{\"do\":\"input\",\"name\":\"hdmi\",\"n\":1}, {\"do\":\"settings\",\"which\":\"wifi|bluetooth|display|sound|\"}, {\"do\":\"last_app\"}, "
                 + "{\"do\":\"match\"} (puts the live match on), {\"do\":\"whats_on\"}, {\"do\":\"find\",\"q\":title} (where a film or show streams), "
-                + "{\"do\":\"suggest\",\"mood\":word} (what to watch), {\"do\":\"brief\"} (today's brief), {\"do\":\"history\",\"when\":\" last night\"}, {\"do\":\"resay\"}. "
+                + "{\"do\":\"suggest\",\"mood\":word} (what to watch), {\"do\":\"brief\"} (today's brief), {\"do\":\"history\",\"when\":\" last night\"}, {\"do\":\"resay\"}, "
+                + "{\"do\":\"list_add\",\"q\":title or \"this\"} (add to the watchlist), {\"do\":\"list_remove\",\"q\":title}, {\"do\":\"list_show\"}, "
+                + "{\"do\":\"person\",\"name\":name} (who's watching now), {\"do\":\"who\"}. "
                 + "\"play this\" means key ok. No actions for small talk: just say something kind and brief. "
                 + "Never invent facts like live scores; use {\"do\":\"score\"} for those.\nApps: " + apps + "\nLooks: " + looks + "\nRequest: " + text;
     }
@@ -336,6 +369,9 @@ final class Jarvis {
                 case "find": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
                 case "suggest": out.put(act(d).put("mood", cut(x.optString("mood"), 40))); break;
                 case "history": out.put(act(d).put("when", cut(x.optString("when", " today"), 20))); break;
+                case "list_add": case "list_remove": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
+                case "list_show": case "who": out.put(act(d)); break;
+                case "person": if (!x.optString("name").trim().isEmpty()) out.put(act(d).put("name", cut(x.optString("name"), 30))); break;
                 case "scroll": if (KEYS.subList(0, 4).contains(x.optString("dir"))) out.put(act(d).put("dir", x.optString("dir")).put("ms", clamp(x.optInt("ms", 700), 250, 2000))); break;
                 case "seek": out.put(act(d).put("dir", "back".equals(x.optString("dir")) ? "back" : "forward").put("seconds", clamp(x.optInt("seconds", 10), 5, 600))); break;
                 case "input": out.put(act(d).put("name", cut(x.optString("name", "hdmi"), 30)).put("n", clamp(x.optInt("n", 0), 0, 9))); break;
@@ -393,6 +429,10 @@ final class Jarvis {
             case "goodnight": return "Goodnight";
             case "input": return "Input " + a.optString("name").toUpperCase(Locale.ROOT) + (a.optInt("n") > 0 ? " " + a.optInt("n") : "");
             case "settings": return "Settings";
+            case "list_add": return "Added to the list";
+            case "list_remove": return "Off the list";
+            case "list_show": return "Your list";
+            case "person": return "Watching: " + a.optString("name");
             case "last_app": return "Last app";
             case "match": return "The match";
             default: return "";
@@ -630,6 +670,18 @@ final class Jarvis {
                 return last.isEmpty() ? "no:I haven't said anything yet." : "say:" + last;
             }
             case "history": return "say:" + history(ctx, a.optString("when", " today"));
+            case "list_add": return listAdd(ctx, a.optString("q"), hindi);
+            case "list_remove": {
+                String gone = Watchlist.remove(ctx, a.optString("q"));
+                return gone.isEmpty() ? "no:" + a.optString("q") + " isn't on the list." : "say:" + (hindi ? gone + " लिस्ट से हटा दिया।" : "Taken " + gone + " off the list.");
+            }
+            case "list_show": return listShow(ctx, hindi);
+            case "person": return person(ctx, a.optString("name"), hindi);
+            case "who": {
+                People.P p = People.current(ctx);
+                if (p == null) return "no:Update the den-tv launcher for people.";
+                return "say:" + (p.guest ? (hindi ? "अभी मेहमान देख रहे हैं।" : "A guest is watching.") : hindi ? "अभी " + p.name + " देख रहे हैं।" : p.name + " is watching.");
+            }
             case "sleep": return Helper.sleep() ? "" : "no:" + (hindi ? "पहले TV पर den-tv helper चालू कीजिए।" : "Turn on the den-tv helper on the TV first.");
             case "goodnight": return goodnight(ctx) ? "" : "no:Turn on the den-tv helper on the TV first.";
             case "score": return "say:" + score(ctx, hindi);
@@ -681,6 +733,8 @@ final class Jarvis {
     }
 
     static boolean scrolling() { return scrollDir != null; }
+
+    static String labelOf(Context ctx, String pkg) { return label(ctx, pkg); }
 
     private static String label(Context ctx, String pkg) {
         try { return String.valueOf(ctx.getPackageManager().getApplicationInfo(pkg, 0).loadLabel(ctx.getPackageManager())); }
@@ -752,6 +806,7 @@ final class Jarvis {
             return "no:" + (hindi ? "TMDB से जवाब नहीं मिला।" : "TMDB didn't answer: " + e.getMessage());
         }
         String title = hit.optString("title");
+        Memory.found(ctx, hit);   // for "add this to my list"
         JSONArray actions = new JSONArray();
         java.util.List<String> here = new ArrayList<>();
         for (String sv : services) {
@@ -759,7 +814,8 @@ final class Jarvis {
             if (app != null) { here.add(label(ctx, app.activityInfo.packageName)); actions.put(new JSONObject().put("label", "Open in " + label(ctx, app.activityInfo.packageName)).put("pkg", app.activityInfo.packageName).put("q", title)); }
         }
         for (String sv : services) if (Tmdb.appFor(ctx, sv) == null && actions.length() < 4) actions.put(new JSONObject().put("label", sv + " · not on this TV"));
-        actions.put(new JSONObject().put("label", "Search the TV").put("q", title));
+        if (Watchlist.find(Watchlist.all(ctx), Watchlist.key(hit)) == null) actions.put(new JSONObject().put("label", "+ My list").put("list_add", hit.toString()));
+        else actions.put(new JSONObject().put("label", "Search the TV").put("q", title));
         String line = (services.isEmpty() ? "Not streaming in India right now, as far as TMDB knows. " : "Streams on " + String.join(", ", services) + ". ")
                 + hit.optString("overview");
         JSONObject panel = new JSONObject().put("heading", "FIND · WHERE IT STREAMS").put("note", "Where it streams: TMDB (themoviedb.org).")
@@ -768,6 +824,63 @@ final class Jarvis {
         Timers.open(ctx, new Intent(ctx, FindActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(FindActivity.EXTRA_JSON, panel.toString()));
         if (here.isEmpty()) return "say:" + (services.isEmpty() ? title + " isn't streaming in India right now." : title + " is on " + String.join(" and ", services) + ", but that isn't on this TV.");
         return "say:" + title + " is on " + String.join(" and ", here) + ".";
+    }
+
+    /** Adds a title (or "this": the last one found) to the list, for whoever is asking. */
+    static String listAdd(Context ctx, String q, boolean hindi) throws JSONException {
+        String key = Keys.key(ctx, "tmdb");
+        if (key.isEmpty()) return "no:" + (hindi ? "लिस्ट के लिए पहले TMDB key जोड़िए (फ़ोन: TV → Keys)।" : "The list needs a free TMDB key first: on the phone, TV, then Keys.");
+        String w = q == null ? "" : q.trim();
+        JSONObject hit = w.matches("(?i)this|it|that") ? Memory.lastFound(ctx) : null;
+        List<String> services = null;
+        try {
+            if (hit == null) {
+                if (w.matches("(?i)this|it|that")) return "no:" + (hindi ? "कौन सा? नाम बताइए।" : "Which one? Say its name, or find it first.");
+                hit = Tmdb.search(key, w);
+            }
+            if (hit == null) return "no:" + (hindi ? w + " नहीं मिला।" : "I couldn't find " + w + ".");
+            services = Tmdb.providers(key, hit.getString("type"), hit.getLong("id"), "IN");
+        } catch (IOException e) {
+            if (hit == null) return "no:" + (hindi ? "TMDB से जवाब नहीं मिला।" : "TMDB didn't answer: " + e.getMessage());
+        }
+        People.P who = People.who(ctx);
+        String title = hit.optString("title");
+        if (!Watchlist.add(ctx, hit, who, services)) return "say:" + (hindi ? title + " पहले से लिस्ट में है।" : title + " is already on the list.");
+        String whose = who == null || who.guest || People.all(ctx).size() < 2 ? "your" : who.name + "'s";
+        String then = "tv".equals(hit.optString("type")) ? "I'll tell you when there's a new episode." : services == null || services.isEmpty()
+                ? "I'll tell you when it comes to a streaming service." : "It's on " + services.get(0) + " now.";
+        return "say:" + (hindi ? title + " लिस्ट में जोड़ दिया।" : "Added " + title + " to " + whose + " list. " + then);
+    }
+
+    /** The list on the TV: news first, then this person's, three at a time. */
+    static String listShow(Context ctx, boolean hindi) throws JSONException {
+        long now = System.currentTimeMillis();
+        People.P who = People.who(ctx);
+        List<JSONObject> all = Watchlist.forPerson(ctx, People.key(who), now);
+        if (all.isEmpty()) return "say:" + (hindi ? "लिस्ट खाली है। कहिए: The Bear को मेरी list में डालो।" : "Your list is empty. Say: add The Bear to my list.");
+        JSONArray items = new JSONArray();
+        int fresh = 0;
+        for (JSONObject x : all) {
+            if (Watchlist.fresh(x, now)) fresh++;
+            if (items.length() < 3) items.put(new JSONObject().put("title", x.optString("title") + (x.optString("year").isEmpty() ? "" : " (" + x.optString("year") + ")"))
+                    .put("line", Watchlist.line(x, now)).put("poster", x.optString("poster")).put("actions", Watchlist.actions(ctx, x, true)));
+        }
+        JSONObject panel = new JSONObject().put("heading", "MY LIST · " + all.size() + (fresh > 0 ? " · " + fresh + " NEW" : ""))
+                .put("note", all.size() > 3 ? "The whole list is on the phone: TV → My list." : "News from TMDB (themoviedb.org), checked a few times a day.").put("items", items);
+        Timers.open(ctx, new Intent(ctx, FindActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(FindActivity.EXTRA_JSON, panel.toString()));
+        if (fresh > 0) return "say:" + all.get(0).optString("news");
+        return "say:" + (hindi ? "लिस्ट में " + all.size() + " हैं।" : all.size() == 1 ? "One thing on your list." : all.size() + " things on your list. Nothing new yet.");
+    }
+
+    /** "I'm Riya": Home switches to them (their look, their name, their habits). */
+    static String person(Context ctx, String name, boolean hindi) {
+        List<People.P> all = People.all(ctx);
+        if (all.isEmpty()) return "no:Update the den-tv launcher for people.";
+        People.P p = People.byName(all, name);
+        if (p == null) return "no:" + (hindi ? name + " नाम का कोई नहीं है। फ़ोन पर People में जोड़िए।" : "I don't know anyone called " + name + " here. Add them on the phone, under People.");
+        if (p.priv) return "no:" + (hindi ? "उसके लिए फ़ोन से PIN चाहिए।" : "That one needs its PIN, from the phone.");
+        if (!People.use(ctx, p.id)) return "no:Home didn't switch.";
+        return "say:" + (hindi ? "नमस्ते " + p.name + "।" : p.guest ? "Hello. Guest mode is on." : "Hello, " + p.name + ".");
     }
 
     /** What to watch now: your team live, a new episode, then Gemini's ideas from your week (or your usual apps). */
@@ -787,8 +900,21 @@ final class Jarvis {
                 if (first.isEmpty()) first = t.topLine.replace(" v ", " versus ") + " is on now.";
             }
         }
+        // Your list: news first (a new episode, a film that just arrived), then something on it that streams here.
+        People.P who = People.who(ctx);
+        String person = People.key(who);
+        StringBuilder listed = new StringBuilder();
+        for (JSONObject x : Watchlist.forPerson(ctx, person, now)) {
+            if (listed.length() < 300) listed.append(x.optString("title")).append(", ");
+            if (items.length() >= 2) continue;
+            JSONArray acts = Watchlist.actions(ctx, x, false);
+            boolean here = acts.length() > 0 && !acts.getJSONObject(0).optString("pkg").isEmpty();
+            if (!Watchlist.fresh(x, now) && (!here || items.length() >= 1)) continue;
+            items.put(new JSONObject().put("title", x.optString("title")).put("line", Watchlist.line(x, now)).put("poster", x.optString("poster")).put("actions", acts));
+            if (first.isEmpty()) first = Watchlist.fresh(x, now) ? x.optString("news") : "How about " + x.optString("title") + "? It's on your list.";
+        }
         String key = Store.geminiKey(ctx);
-        List<Object[]> habits = Memory.habits(ctx, part, now);
+        List<Object[]> habits = Memory.habits(ctx, part, now, person);
         if (!key.isEmpty()) {
             try {
                 StringBuilder used = new StringBuilder();
@@ -800,7 +926,8 @@ final class Jarvis {
                 String prompt = "Suggest 3 things to watch right now on an Android TV in India. Part of day: " + part + ", "
                         + new java.text.SimpleDateFormat("EEEE", Locale.ENGLISH).format(new java.util.Date(now)) + ". "
                         + (mood.isEmpty() ? "" : "Mood: " + mood + ". ") + "Apps on the TV: " + appNames(ctx) + ". Their week at this time: " + used
-                        + ". They follow: " + follows + ". Prefer well-known titles really available in India on those apps; mix their habits with something new. "
+                        + ". They follow: " + follows + ". On their watchlist (don't repeat these): " + listed
+                        + (who == null || who.guest || who.name.isEmpty() ? "" : ". Viewer: " + who.name) + ". Prefer well-known titles really available in India on those apps; mix their habits with something new. "
                         + "Reply ONLY with JSON {\"say\": one short friendly spoken line suggesting the first, \"items\": [{\"title\", \"app\" (from the app list), \"why\" (under 12 words)}]}.";
                 JSONObject r = askJson(key, Store.geminiModel(ctx), prompt);
                 JSONArray ideas = r.optJSONArray("items");
@@ -822,7 +949,7 @@ final class Jarvis {
             if (first.isEmpty()) first = "How about " + label(ctx, pkg) + "? It's your usual at this time.";
         }
         if (items.length() == 0) return "no:" + (hindi ? "अभी कोई सुझाव नहीं।" : "I don't know your taste yet. Watch a little, or add a Gemini key, and ask me again.");
-        JSONObject panel = new JSONObject().put("heading", "WHAT TO WATCH").put("note", key.isEmpty() ? "Add a Gemini key for ideas beyond your usual apps." : "Ideas from Gemini, from what you watch at this time.").put("items", items);
+        JSONObject panel = new JSONObject().put("heading", "WHAT TO WATCH" + (who == null || who.guest || People.all(ctx).size() < 2 ? "" : " · " + who.name.toUpperCase(Locale.ROOT))).put("note", key.isEmpty() ? "Add a Gemini key for ideas beyond your usual apps." : "Ideas from Gemini, from what you watch at this time.").put("items", items);
         Timers.open(ctx, new Intent(ctx, FindActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(FindActivity.EXTRA_JSON, panel.toString()));
         return "say:" + first;
     }
@@ -858,7 +985,8 @@ final class Jarvis {
         boolean yesterday = w.equals("yesterday") || w.equals("last night") && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 18;
         String day = Memory.day(yesterday ? now - 86_400_000L : now);
         String part = w.contains("night") || w.equals("tonight") ? "night" : w.contains("morning") ? "morning" : w.contains("afternoon") ? "afternoon" : "";
-        List<Object[]> list = Memory.watched(ctx, day, part);
+        List<Object[]> list = Memory.watched(ctx, day, part, People.key(People.who(ctx)));
+        if (list.isEmpty()) list = Memory.watched(ctx, day, part);
         String lead = w.isEmpty() || w.equals("today") ? "Today" : Character.toUpperCase(w.charAt(0)) + w.substring(1);
         if (list.isEmpty()) return lead + " I don't have anything down for you.";
         StringBuilder b = new StringBuilder(lead).append(" you watched ");
@@ -1062,7 +1190,8 @@ final class Jarvis {
     static void tick(Context ctx) {
         try { proactive(ctx); } catch (RuntimeException ignored) { }
         android.os.PowerManager pmgr = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-        if (pmgr != null && pmgr.isInteractive()) Memory.tick(ctx, Helper.front(), System.currentTimeMillis());
+        if (pmgr != null && pmgr.isInteractive()) Memory.tick(ctx, Helper.front(), System.currentTimeMillis(), People.key(People.current(ctx)));
+        try { Watchlist.check(ctx, System.currentTimeMillis(), false); Watchlist.sayNews(ctx); } catch (RuntimeException ignored) { }
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
         if (now - p.getLong("lines_at", 0) < 20 * 3600_000L) return;

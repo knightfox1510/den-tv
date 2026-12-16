@@ -475,6 +475,9 @@ public final class DenLooksProvider extends ContentProvider {
         } else if ("brief_panels".equals(method)) {
             DenVoice.showBrief(arg == null ? "[]" : arg);
             out.putBoolean("ok", true);
+        } else if ("welcome".equals(method)) {
+            DenVoice.welcome();   // the Fan Hub is about to wake the TV for someone who just came home
+            out.putBoolean("ok", true);
         } else if ("done".equals(method)) {
             DenVoice.done(arg);
             out.putBoolean("ok", true);

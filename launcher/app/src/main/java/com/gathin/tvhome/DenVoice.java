@@ -107,6 +107,16 @@ final class DenVoice {
     /** The screen really came on: the next wake greets even if one was said a minute ago. */
     static void screenOn() { wokeAt = -1; }
 
+    private static volatile long welcomeAt;
+
+    /**
+     * Welcome home (the Fan Hub saw a phone come back to the Wi-Fi in the evening and woke the TV): the next wake, in
+     * the next two minutes, says "Welcome home" and the brief, even if it was said earlier today.
+     */
+    static void welcome() { welcomeAt = SystemClock.elapsedRealtime(); }
+
+    static boolean welcoming() { return welcomeAt > 0 && SystemClock.elapsedRealtime() - welcomeAt < 120_000L; }
+
     static void wake(Context ctx) { wake(ctx, false); }
 
     /** cold: the TV was switched on from off (its start-up plays, about 5 s), so the greeting waits for it. */
@@ -118,8 +128,10 @@ final class DenVoice {
         Context app = ctx.getApplicationContext();
         main.postDelayed(() -> new Thread(() -> {
             String match = matchLine(app, System.currentTimeMillis());
-            String greeting = fill(pick(app, cold ? "boot" : "wake"), app, "", 0);
-            String brief = briefNow(app);   // the first wake of the morning or evening: the brief instead of the match line
+            boolean home = welcoming();
+            welcomeAt = 0;
+            String greeting = fill(pick(app, home ? "welcome" : cold ? "boot" : "wake"), app, "", 0);
+            String brief = briefNow(app, home);   // the first wake of the morning or evening: the brief instead of the match line
             String line = greeting + (!brief.isEmpty() ? " " + brief : match.isEmpty() ? "" : " " + match);
             main.post(() -> say(app, line, "", "wake"));
         }).start(), cold ? 4200 : 1800);
@@ -156,7 +168,10 @@ final class DenVoice {
      * The brief to say on this wake, or "": the first wake of the morning (5 to 12) or of the evening (from 4 pm), as
      * set on the phone (both, morning, evening or off). The Fan Hub puts it together; Home shows its panels.
      */
-    static String briefNow(Context app) {
+    static String briefNow(Context app) { return briefNow(app, false); }
+
+    /** again: welcome home, when the brief is said even if it was said earlier (still only when it is on for now). */
+    static String briefNow(Context app, boolean again) {
         SharedPreferences p = prefs(app);
         String when = p.getString(BRIEF, "both");
         Calendar c = Calendar.getInstance();
@@ -164,7 +179,7 @@ final class DenVoice {
         String slot = h >= 5 && h < 12 ? "morning" : h >= 16 && h < 23 ? "evening" : "";
         if (slot.isEmpty() || when.equals("off") || !when.equals("both") && !when.equals(slot)) return "";
         String key = "brief_" + slot, today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
-        if (today.equals(p.getString(key, ""))) return "";
+        if (!again && today.equals(p.getString(key, ""))) return "";
         try {
             Bundle r = app.getContentResolver().call(FANHUB_VOICE, "brief", null, null);
             if (r == null || r.getString("json") == null) return "";

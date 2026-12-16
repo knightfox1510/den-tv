@@ -43,6 +43,7 @@ public final class PhoneService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         GeminiUse.init(this);
+        PresenceAlarm.schedule(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Phone app", NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, CHANNEL)
