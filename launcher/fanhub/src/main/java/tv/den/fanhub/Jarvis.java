@@ -322,8 +322,49 @@ final class Jarvis {
 
     /** Understands and runs a sentence; the phone gets what was done and said. */
     /** Tells Home a command came in, so the reactor lights up while it's worked out. */
-    static void heard(Context ctx) {
-        try { ctx.getContentResolver().call(Uri.parse(L), "heard", null, null); } catch (RuntimeException ignored) { }
+    static void heard(Context ctx) { heard(ctx, null); }
+
+    /** Tells Home what was heard ("volume 10"), so the reactor's card shows it while it's done. */
+    static void heard(Context ctx, String text) {
+        try { ctx.getContentResolver().call(Uri.parse(L), "heard", text, null); } catch (RuntimeException ignored) { }
+    }
+
+    /** And what came of it ("✓ Volume 10", or what went wrong). */
+    static void done(Context ctx, String text) {
+        try { ctx.getContentResolver().call(Uri.parse(L), "done", text, null); } catch (RuntimeException ignored) { }
+    }
+
+    /** A short caption for what an action did, for the card on Home. */
+    static String describe(JSONObject a) {
+        switch (a.optString("do")) {
+            case "key": {
+                String k = a.optString("key");
+                int n = a.optInt("times", 1);
+                return k.equals("ok") ? "Selected" : k.equals("home") ? "Home" : k.equals("back") ? "Back" + (n > 1 ? " ×" + n : "")
+                        : "Moved " + k + (n > 1 ? " ×" + n : "");
+            }
+            case "scroll": return "Scrolling " + a.optString("dir") + " · say stop";
+            case "scroll_speed": return a.optInt("ms") < 700 ? "Faster" : "Slower";
+            case "stop": return "Stopped";
+            case "volume": {
+                String how = a.optString("how");
+                return how.equals("set") ? "Volume " + a.optInt("value") : how.equals("mute") ? "Muted" : how.equals("unmute") ? "Sound on"
+                        : how.equals("half") ? "Volume halfway" : "Volume " + how;
+            }
+            case "media": return a.optString("key").substring(0, 1).toUpperCase(Locale.ROOT) + a.optString("key").substring(1).replace("_", "/");
+            case "seek": return (a.optString("dir").equals("back") ? "Back " : "Forward ") + a.optInt("seconds") + " s";
+            case "open": return "Opening " + a.optString("app");
+            case "search": return "Searching \u201C" + a.optString("q") + "\u201D";
+            case "look": return "Look: " + a.optString("name");
+            case "timer": return a.optInt("minutes") == 0 ? "Sleep timer off" : "Sleep in " + a.optInt("minutes") + " min";
+            case "sleep": return "Sleeping";
+            case "goodnight": return "Goodnight";
+            case "input": return "Input " + a.optString("name").toUpperCase(Locale.ROOT) + (a.optInt("n") > 0 ? " " + a.optInt("n") : "");
+            case "settings": return "Settings";
+            case "last_app": return "Last app";
+            case "match": return "The match";
+            default: return "";
+        }
     }
 
     /** The TV's voices for a language (Home's DenVoice.voices), as JSON. */
@@ -355,7 +396,7 @@ final class Jarvis {
     }
 
     static JSONObject ask(Context ctx, String text) throws JSONException {
-        heard(ctx);
+        heard(ctx, text);
         String name = voice(ctx).optString("name", "");
         JSONObject plan = rules(text, name);
         String note = "";
@@ -366,7 +407,7 @@ final class Jarvis {
                         + "Add a Gemini key (TV → Keys and live data) for anything else.");
             }
             try { plan = gemini(key, Store.geminiModel(ctx), text, name, appNames(ctx), lookNames(ctx)); }
-            catch (IOException | JSONException e) { return new JSONObject().put("ok", false).put("error", "Gemini didn't answer: " + e.getMessage()); }
+            catch (IOException | JSONException e) { done(ctx, "✗ Gemini didn't answer"); return new JSONObject().put("ok", false).put("error", "Gemini didn't answer: " + e.getMessage()); }
         }
         JSONArray did = new JSONArray();
         StringBuilder said = new StringBuilder(plan.optString("say", ""));
@@ -380,6 +421,17 @@ final class Jarvis {
             else if (r.startsWith("no:") && plan.optString("say").isEmpty()) { if (said.length() > 0) said.append(' '); said.append(r.substring(3)); }
         }
         String speak = said.toString().trim();
+        {   // the caption on Home: what was done, or what went wrong
+            StringBuilder cap = new StringBuilder();
+            boolean failed = false;
+            for (int i = 0; actions != null && i < actions.length(); i++) {
+                String r = did.getJSONObject(i).optString("result");
+                if (r.startsWith("no:")) { failed = true; continue; }
+                String d = describe(actions.getJSONObject(i));
+                if (!d.isEmpty()) { if (cap.length() > 0) cap.append(" · "); cap.append(d); }
+            }
+            done(ctx, cap.length() > 0 ? "✓ " + cap : failed ? "✗ " + speak : speak.isEmpty() ? "✓ Done" : "");
+        }
         if (speak.isEmpty() && "rules".equals(plan.optString("by")) && actions != null && actions.length() > 0) speak = "";   // plain commands just happen
         if (!speak.isEmpty()) say(ctx, speak, plan.optString("lang", ""));
         return new JSONObject().put("ok", true).put("said", speak).put("did", did).put("by", plan.optString("by", "gemini")).put("note", note);
@@ -759,8 +811,58 @@ final class Jarvis {
 
     private static final String PREFS = "jarvis";
 
+    /** Says something unasked (an alert), when the voice is on and isn't set to quiet; Home keeps quiet hours. */
+    static void alert(Context ctx, String text) {
+        JSONObject v = voice(ctx);
+        if (!"1".equals(v.optString("on")) || "quiet".equals(v.optString("chat"))) return;
+        try {
+            Bundle extras = new Bundle();
+            extras.putString("kind", "alert");
+            ctx.getContentResolver().call(Uri.parse(L), "say", text, extras);
+        } catch (RuntimeException ignored) { }
+    }
+
+    /**
+     * Jarvis speaking first, every half minute from PhoneService: ten minutes before one of your teams plays, while the
+     * TV is on and not already in a sports app, a card offers to put it on (and the voice says so); after three hours
+     * of one app, a nudge to stretch (once per stretch).
+     */
+    static void proactive(Context ctx) {
+        android.os.PowerManager pmgr = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (pmgr == null || !pmgr.isInteractive()) return;
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        String front = Helper.front() == null ? "" : Helper.front();
+        for (java.util.Map.Entry<String, List<FanHub.Turn>> e : Store.bySource(ctx).entrySet()) {
+            if (!e.getKey().startsWith("team:")) continue;
+            for (FanHub.Turn t : e.getValue()) {
+                long mins = (t.start - now) / 60_000;
+                String key = "prompted_" + e.getKey() + "_" + t.start;
+                if (mins < 8 || mins > 11 || p.getBoolean(key, false)) continue;
+                p.edit().putBoolean(key, true).apply();
+                String sport = Watch.sportOf(ctx, e.getKey());
+                Intent app = Watch.appFor(ctx, sport);
+                if (app != null && app.getComponent() != null && front.equals(app.getComponent().getPackageName())) continue;   // already watching
+                String title = t.topLine.replace(" v ", " versus ");
+                Timers.open(ctx, new Intent(ctx, MatchPromptActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra(MatchPromptActivity.EXTRA_TITLE, t.topLine).putExtra(MatchPromptActivity.EXTRA_LINE, "Starts in " + Math.max(1, mins) + " minutes")
+                        .putExtra(MatchPromptActivity.EXTRA_SPORT, sport));
+                alert(ctx, title + " starts in " + Math.max(1, mins) + " minutes. Shall I put it on?");
+            }
+        }
+        // Three hours of one app: a nudge, once.
+        long since = Helper.since();
+        if (!front.isEmpty() && !front.equals(HomeSetup.LAUNCHER) && since > 0 && now - since > 3 * 3600_000L
+                && p.getLong("nudged_since", 0) != since) {
+            p.edit().putLong("nudged_since", since).apply();
+            JSONObject v = voice(ctx);
+            if (!"quiet".equals(v.optString("chat"))) alert(ctx, "You've been watching " + label(ctx, front) + " for three hours. Perhaps time to stretch?");
+        }
+    }
+
     /** Once a day, with a key and the voice on: fresh lines from Gemini for Home (DenVoice) to mix in. */
     static void tick(Context ctx) {
+        try { proactive(ctx); } catch (RuntimeException ignored) { }
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
         if (now - p.getLong("lines_at", 0) < 20 * 3600_000L) return;

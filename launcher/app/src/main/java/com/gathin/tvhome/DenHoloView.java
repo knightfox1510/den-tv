@@ -65,7 +65,10 @@ final class DenHoloView extends FrameLayout {
         int accent;
         try { accent = Color.parseColor(look.accent); } catch (RuntimeException e) { accent = 0xff38d8ff; }
         DenHoloView v = new DenHoloView(a, look.clock, accent, motion && !DenSettings.calm(a));
+        v.homeBox = index < root.getChildCount() ? root.getChildAt(index) : null;   // Home's own content, dimmed when idle
+        v.glassBand = a.findViewById(R.id.glass);
         root.addView(v, index, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        poke();
         block.setAlpha(0f);   // see-through, not gone: it keeps its room, so the row stays where it was (Home sets its visibility itself)
         // Home's title shelf (the match panel over the row) would sit on the reactor: the glass panel shows it instead.
         for (int id : new int[]{R.id.hero, R.id.heroScrim}) { View h = a.findViewById(id); if (h != null) h.setVisibility(View.GONE); }
@@ -130,6 +133,7 @@ final class DenHoloView extends FrameLayout {
         DenReactor.draw(c, p, t, RX, RY, RR, accent, spin, glow, 1, DenReactor.dotted(vname.isEmpty() ? "den" : vname), status, light, mono);
         texts(c);
         panels(c);
+        idle(c, el);
         c.restore();
         if (moving) postInvalidateDelayed(glow > 0 ? 33 : 40);
         else postInvalidateDelayed(30_000);
@@ -137,6 +141,88 @@ final class DenHoloView extends FrameLayout {
 
     private float spin;
     private long lastFrame = -1;
+
+    // ---- the idle command centre ----------------------------------------------------------------------------------
+
+    static final long IDLE_MS = 3 * 60_000L;
+    private static volatile long lastInput = SystemClock.uptimeMillis();
+    private float idleK;   // 0 Home as usual .. 1 the command centre fully up
+    boolean idleForTest;
+    private View homeBox, glassBand;
+
+    /** Any key on Home: back from the command centre. */
+    static void poke() { lastInput = SystemClock.uptimeMillis(); }
+
+    private void idle(Canvas c, long el) {
+        boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS;
+        idleK = idleForTest ? 1 : want ? Math.min(1, idleK + 0.02f) : 0;   // up slowly, back at once
+        float homeAlpha = 1 - 0.85f * idleK;
+        if (homeBox != null && Math.abs(homeBox.getAlpha() - homeAlpha) > 0.01f) homeBox.setAlpha(homeAlpha);
+        if (glassBand != null && Math.abs(glassBand.getAlpha() - homeAlpha) > 0.01f) glassBand.setAlpha(homeAlpha);
+        if (idleK <= 0) return;
+        java.util.List<String[]> lines = DenWidgets.now(getContext());
+        java.util.List<String[]> cards = new java.util.ArrayList<>();
+        for (String[] l : lines) if (cards.size() < 4) cards.add(l);
+        if (cards.isEmpty()) cards.add(new String[]{"YOUR WIDGETS", "Add markets, weather and more on the phone: Tweak → Your widgets"});
+        t.setTypeface(mono);
+        t.setLetterSpacing(0.3f);
+        t.setTextSize(20);
+        t.setColor(a(accent, idleK));
+        c.drawText("COMMAND CENTRE", 110, 790, t);
+        t.setLetterSpacing(0);
+        float w = (1700 - (cards.size() - 1) * 30f) / cards.size();
+        int lit = (int) ((el / 2500) % cards.size());   // a scan light moves across the panels
+        for (int i = 0; i < cards.size(); i++) {
+            float x = 110 + i * (w + 30), y = 815 + (1 - idleK) * 60;
+            glass(c, x, y, w, 190);
+            if (i == lit) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2);
+                p.setColor(a(accent, 0.8f * idleK));
+                r.set(x, y, x + w, y + 190);
+                c.drawRoundRect(r, 18, 18, p);
+            }
+            label(c, cards.get(i)[0], x + 26, y + 44, a(accent, idleK));
+            String text = cards.get(i)[1];
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3})").matcher(text);
+            boolean gauge = cards.get(i)[0].toUpperCase(Locale.ROOT).contains("AIR") && m.find();
+            float tw = w - 52 - (gauge ? 130 : 0);
+            t.setTypeface(light);
+            t.setTextSize(28);
+            t.setColor(a(Color.WHITE, idleK));
+            String[] words = text.split(" ");   // up to three lines
+            StringBuilder line = new StringBuilder();
+            float ly = y + 92;
+            int lines3 = 0;
+            for (String word : words) {
+                String tryLine = line.length() == 0 ? word : line + " " + word;
+                if (t.measureText(tryLine) > tw && line.length() > 0) {
+                    c.drawText(lines3 == 2 ? fit(line + "…", tw, t) : line.toString(), x + 26, ly, t);
+                    ly += 36; line = new StringBuilder(word);
+                    if (++lines3 == 3) break;
+                } else line = new StringBuilder(tryLine);
+            }
+            if (lines3 < 3 && line.length() > 0) c.drawText(fit(line.toString(), tw, t), x + 26, ly, t);
+            if (gauge) {   // air quality as a dial: 0 good to 300 very poor
+                int aqi = Integer.parseInt(m.group(1));
+                float gx = x + w - 90, gy = y + 110, gr = 52;
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(10);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(a(0xffffffff, 0.15f * idleK));
+                r.set(gx - gr, gy - gr, gx + gr, gy + gr);
+                c.drawArc(r, 150, 240, false, p);
+                int col = aqi <= 50 ? 0xff5ee08a : aqi <= 100 ? 0xffffd36e : aqi <= 150 ? 0xffffa040 : 0xffff5a5a;
+                p.setColor(a(col, idleK));
+                c.drawArc(r, 150, 240 * Math.min(1, aqi / 300f) * Math.min(1, idleK * 1.5f), false, p);
+                t.setTextAlign(Paint.Align.CENTER);
+                t.setTextSize(30);
+                t.setColor(a(col, idleK));
+                c.drawText(String.valueOf(aqi), gx, gy + 10, t);
+                t.setTextAlign(Paint.Align.LEFT);
+            }
+        }
+    }
 
     private long frameGap(long el) {
         long gap = lastFrame < 0 ? 0 : Math.min(200, el - lastFrame);
@@ -253,11 +339,22 @@ final class DenHoloView extends FrameLayout {
                 c.drawRect(x + w - 200 + i * 14, 470 - bh, x + w - 192 + i * 14, 470, p);
             }
         }
-        String said = DenVoice.lastLine();
-        t.setTypeface(light);
-        t.setTextSize(26);
-        t.setColor(0xeeffffff);
-        c.drawText(fit(said.isEmpty() ? (on ? "Ask from your phone: Remote → Ask your TV" : "Switch the voice on: phone → Remote → Voice assistant") : "“" + said + "”", w - 56, t), x + 28, 510, t);
+        String[] cap = DenVoice.caption();
+        if (cap != null) {   // what was just heard, then what was done
+            t.setTypeface(light);
+            t.setTextSize(22);
+            t.setColor(a(accent, 0.95f));
+            c.drawText(fit("HEARD  ›  " + (cap[0].isEmpty() ? "…" : "“" + cap[0] + "”"), w - 56, t), x + 28, 496, t);
+            t.setTextSize(26);
+            t.setColor(cap[1].startsWith("✗") ? 0xffffb547 : 0xeeffffff);
+            c.drawText(fit(cap[1].isEmpty() ? "Working on it…" : cap[1], w - 56, t), x + 28, 530, t);
+        } else {
+            String said = DenVoice.lastLine();
+            t.setTypeface(light);
+            t.setTextSize(26);
+            t.setColor(0xeeffffff);
+            c.drawText(fit(said.isEmpty() ? (on ? "Ask from your phone: Remote → Ask your TV" : "Switch the voice on: phone → Remote → Voice assistant") : "“" + said + "”", w - 56, t), x + 28, 510, t);
+        }
     }
 
     private void glass(Canvas c, float x, float y, float w, float h) {

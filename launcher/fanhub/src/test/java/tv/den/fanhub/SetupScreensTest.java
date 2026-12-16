@@ -94,6 +94,34 @@ public class SetupScreensTest {
         try (FileOutputStream f = new FileOutputStream(new File(out, "lookart-india.png"))) { s.compress(Bitmap.CompressFormat.PNG, 100, f); }
     }
 
+    /** The command centre (the Fan Hub's new front), with the first card picked. */
+    @Test public void commandCentre() throws Exception {
+        assumeFalse(System.getProperty("den.screens", "").isEmpty());
+        File out = new File("build/setup-screens");
+        out.mkdirs();
+        android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        CommandCentre cc = new CommandCentre(act, new CommandCentre.Host() {
+            @Override public void showClassic() { }
+            @Override public Bitmap qr() { return null; }
+            @Override public String address() { return "192.168.29.73:8765"; }
+            @Override public String code() { return "482913"; }
+            @Override public int paired() { return 1; }
+        }, 0xff38d8ff);
+        act.setContentView(cc.view());
+        cc.update();
+        cc.start();
+        View root = act.getWindow().getDecorView();
+        for (int i = 0; i < 3; i++) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1920, 1080);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        }
+        cc.view().requestFocus(View.FOCUS_DOWN);
+        Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        try (FileOutputStream f = new FileOutputStream(new File(out, "command-centre.png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, f); }
+    }
+
     /** The Fan Hub dashboard with sample data, at Thursday 29 October 11:13 in Mumbai, over Camp Nou Nights. */
     @Test public void hub() throws Exception {
         assumeFalse(System.getProperty("den.screens", "").isEmpty());

@@ -57,6 +57,15 @@
         <!-- The launcher's game_day contract: Home reads this provider's turns (GameDay.META). -->
         <meta-data android:name="com.gathin.tvhome.games" android:value="tv.den.fanhub.games" />
 
+        <!-- Jarvis speaking first: "your match starts in 10 minutes, put it on?" (Jarvis.tick). Translucent, over whatever is on. -->
+        <activity
+            android:name=".MatchPromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="landscape" />
+
         <activity
             android:name=".MicAskActivity"
             android:exported="false"

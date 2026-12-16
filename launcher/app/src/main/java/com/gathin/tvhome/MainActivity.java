@@ -1237,6 +1237,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public void onUserInteraction() {
         super.onUserInteraction();
         restartIdleClock();
+        DenHoloView.poke();   // den-tv: the Holo Home leaves its idle command centre
     }
 
     private void restartIdleClock() {

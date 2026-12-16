@@ -520,6 +520,23 @@ public class DenScreensTest {
         save(sheet, "boot");
     }
 
+    /** The Holo Home gone idle: its command centre panels, with a caption on the voice's card. */
+    @Test public void holoIdle() throws IOException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        DenVoice.heard("volume 10");
+        DenVoice.done("✓ Volume 10");
+        DenHoloView v = new DenHoloView(ctx, "reactor", 0xff38d8ff, false);
+        v.idleForTest = true;
+        v.frozenAt = 1000;
+        layout(v, 1920, 1080);
+        Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        Bitmap wall = BitmapFactory.decodeFile("../../themes/den-mix/wallpapers/95-cyan-core.jpg");
+        Canvas c = new Canvas(b);
+        if (wall != null) c.drawBitmap(Bitmap.createScaledBitmap(wall, 1920, 1080, true), 0, 0, null);
+        v.draw(c);
+        save(b, "holo-idle");
+    }
+
     /** Big & simple Home: six big tiles, the first one picked. */
     @Test public void simpleHome() throws IOException, org.json.JSONException {
         Context ctx = RuntimeEnvironment.getApplication();

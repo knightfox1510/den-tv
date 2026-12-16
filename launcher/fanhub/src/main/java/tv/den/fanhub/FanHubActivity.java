@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateFormat;
 import android.view.KeyEvent;
+import android.view.View;
 
 import java.io.InputStream;
 import java.util.List;
@@ -40,11 +41,30 @@ public final class FanHubActivity extends Activity {
         @Override public void onChange(boolean self) { show(); }
     };
 
+    private CommandCentre cc;
+    private boolean classic;   // the old dashboard, from Command Centre → Classic view; Back returns
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         hub = new HubView(this);
-        setContentView(hub);
         server = PhoneServer.get(this);
+        int accent = 0xff38d8ff;
+        try (Cursor c = getContentResolver().query(CURRENT, null, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.getString(0).isEmpty()) accent = Color.parseColor(c.getString(2));
+        } catch (RuntimeException ignored) { }
+        cc = new CommandCentre(this, new CommandCentre.Host() {
+            @Override public void showClassic() { classic = true; setContentView(hub); }
+            @Override public Bitmap qr() { return FanHubActivity.this.qr(PhoneServer.address(FanHubActivity.this)); }
+            @Override public String address() { return PhoneServer.address(FanHubActivity.this); }
+            @Override public String code() { return server.code(); }
+            @Override public int paired() { return server.pairedPhones(); }
+        }, accent);
+        setContentView(cc.view());
+    }
+
+    @Override public void onBackPressed() {
+        if (classic) { classic = false; setContentView(cc.view()); cc.update(); return; }
+        super.onBackPressed();
     }
 
     @Override protected void onResume() {
@@ -52,6 +72,9 @@ public final class FanHubActivity extends Activity {
         getContentResolver().registerContentObserver(Store.TURNS, false, changed);
         getContentResolver().registerContentObserver(WidgetsProvider.HOME, false, changed);   // a widget fetched
         show();
+        cc.start();
+        View first = cc.view().findFocus();
+        if (first == null) cc.view().requestFocus(View.FOCUS_DOWN);
         Store.refresh(this, false);
         PhoneService.start(this);
         server.start();
@@ -61,6 +84,7 @@ public final class FanHubActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        cc.stop();
         server.closePairing();
         getContentResolver().unregisterContentObserver(changed);
         super.onPause();
@@ -83,6 +107,11 @@ public final class FanHubActivity extends Activity {
     @Override public boolean onKeyUp(int code, KeyEvent e) {
         if (ok(code)) {
             if (e.isCanceled() || (e.getFlags() & KeyEvent.FLAG_CANCELED_LONG_PRESS) != 0) return true;   // the end of a long press
+            if (!classic) {   // the command centre: OK does what's picked
+                View f = getCurrentFocus();
+                if (f != null) f.performClick();
+                return true;
+            }
             if (!Updater.waiting(this).isEmpty()) Updater.installNow(this, true);
             else Store.refresh(this, true);
             return true;
@@ -126,6 +155,7 @@ public final class FanHubActivity extends Activity {
         d.notice = waiting.isEmpty() ? "" : "Update ready: " + waiting + "  ·  OK installs it now";
         look(d);
         hub.show(d);
+        if (cc != null) cc.update();
     }
 
     /** The look on Home: its name, colour and wallpaper (read once per look). */
@@ -155,7 +185,7 @@ public final class FanHubActivity extends Activity {
         d.wallpaper = wall;
     }
 
-    private Bitmap qr(String at) {
+    Bitmap qr(String at) {
         if (at == null) return null;
         if (!at.equals(qrFor)) {
             BitmapDrawable b = Qr.of(getResources(), at);

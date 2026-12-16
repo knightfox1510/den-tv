@@ -28,6 +28,7 @@ final class DenLayer {
     private final List<Watcher> others = new java.util.ArrayList<>();   // focus effects
     private DenLooks.Look look;
     private DenHoloView holo;   // the Holo Home, for the Reactor looks
+    private DenHoloFocus holoFocus;   // its holographic picked tile
     private final DenMoments.Player moments = this::play;
 
     /** What follows the focused tile: DenEyesView or DenWatcherView. x, y in screen pixels; label is the tile's name. */
@@ -36,6 +37,10 @@ final class DenLayer {
     private final int[] where = new int[2];
 
     private final ViewTreeObserver.OnGlobalFocusChangeListener focus = (old, now) -> {
+        if (holoFocus != null && now != null) {
+            View card = now;
+            holoFocus.post(() -> holoFocus.onFocus(card));
+        }
         if ((eyes == null && figure == null && others.isEmpty()) || now == null) return;
         // The row is scrolling the new tile into place: where it is now isn't where it will stop. Wait for the
         // row to settle (the scroll listener below calls back), or a ball flies to a spot past the screen's edge.
@@ -161,7 +166,15 @@ final class DenLayer {
         layer.look = look;
         DenMoments.attach(layer.moments);
         DenIcons.use(look == null ? "" : look.icons, look == null ? "" : look.accent, look == null ? "" : look.id);
-        if (look != null && look.holo) layer.holo = DenHoloView.attach(activity, look, motion);   // the Holo Home: its own reactor and clock
+        if (look != null && look.holo) {   // the Holo Home: its own reactor and clock, and a holographic picked tile
+            layer.holo = DenHoloView.attach(activity, look, motion);
+            if (layer.holo != null) {
+                int ac;
+                try { ac = android.graphics.Color.parseColor(look.accent); } catch (RuntimeException e) { ac = 0xff38d8ff; }
+                layer.holoFocus = new DenHoloFocus(activity, ac, motion && !DenSettings.calm(activity));
+                layer.content.addView(layer.holoFocus, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        }
         else if (look != null) clock(activity, look);
         int accent = 0xffff4d6d;
         if (look != null) {

@@ -37,7 +37,7 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
 - **Badges, smart order and the Shows folder.** Tiles show a red LIVE pill (with the score) on FanCode, Hotstar or
   JioCinema while your match is on, and an orange EP pill on Crunchyroll for a new episode. The phone can sort
   the row by what you watch (now, or every day), and put apps in a **Shows** folder tile on Home.
-- **Fan Hub add-on** (`fanhub/`, its own app, `tv.den.fanhub`). It fetches each team's next match from
+- **Fan Hub add-on** (`fanhub/`, its own app, `tv.den.fanhub`; its screen is now the Command Centre, below). It fetches each team's next match from
   TheSportsDB (with the score while it is live) and each show's next episode from AniList, and Home shows them
   in the panel under the clock, a countdown before and LIVE during. The launcher stays offline; only the add-on
   goes online. Open **Fan Hub** on the TV for its dashboard, in the colours and wallpaper of the look on Home: the
@@ -240,6 +240,21 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   (`VoiceProvider`, only for apps with den-tv's key; the key never leaves the Fan Hub), which has Gemini's speech
   model say the line (`GeminiVoice`); Home plays it at the voice's volume, glows with its loudness, and keeps the last
   300 lines so repeats are instant. With no key or no internet, the TV's own voice says it.
+- **Captions.** A command from the phone shows on the Holo Home's voice card: HEARD › "volume 10", then "✓ Volume 10"
+  (or what went wrong), for a few seconds (the Fan Hub tells Home: `heard`, `done`).
+- **Jarvis speaks first** (`Jarvis.proactive`, every half minute while the TV is on): ten minutes before one of your
+  teams plays, a card over whatever is on (`MatchPromptActivity`: Watch now is picked, so OK puts it on; it goes by
+  itself after 25 s) and the voice offers it; a goal or fifty while you're in another app is said out loud; after
+  three hours of one app, a nudge to stretch. Alerts follow the voice's on/off, chattiness and quiet hours.
+- **Idle command centre** (Holo Home): after three minutes with no key on Home, the row dims and glass panels rise
+  with your widgets (air quality as a dial), a light moving across them; any key brings Home back.
+- **Holographic tiles** (Holo Home, `DenHoloFocus`): the picked tile swings in from a slight 3D tilt, brackets lock
+  onto it and a glint sweeps across.
+- **The Fan Hub is a Command Centre** (`CommandCentre`): everything on it can be picked. Matches and episodes (OK puts
+  it on, in the app that shows it), your widgets (OK fetches again), quick actions (Ask Jarvis with the TV's
+  keyboard, Looks, sleep in 30 or 60 minutes, free up memory, speed up, test the voice, mic test, updates, Wi-Fi,
+  pair a phone, the classic dashboard), status chips (online, voice, helper, Gemini, phones, an update waiting) and
+  the TV's memory, storage, Wi-Fi and phone address along the bottom. Hold OK for den-tv's setup; Menu forgets phones.
 - **App size** (phone: Tweak → Home → App size): normal, large (5 across) or extra large (4 across).
 - **Only your teams are live.** A live list's team counts only when it is yours: "Mumbai Indians" isn't the domestic
   "Mumbai", and "India" isn't "India A", "India Women", "India U19" or "India Legends" (`FanHub.same`); and a match

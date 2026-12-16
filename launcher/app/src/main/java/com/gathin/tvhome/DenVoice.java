@@ -65,6 +65,28 @@ final class DenVoice {
     /** A command just came in from the phone (or, later, the mic): the reactor lights up for a couple of seconds. */
     static void heard() { heardAt = SystemClock.uptimeMillis(); }
 
+    private static volatile String heardText = "", doneText = "";
+    private static volatile long doneAt;
+
+    /** A command came in, with what was heard (shown on the Holo Home's card for a few seconds). */
+    static void heard(String text) {
+        heard();
+        heardText = text == null ? "" : text.trim();
+        doneText = "";
+        doneAt = 0;
+    }
+
+    /** What came of it ("✓ Volume 10"). */
+    static void done(String text) { doneText = text == null ? "" : text.trim(); doneAt = SystemClock.uptimeMillis(); }
+
+    /** {heard, done} while they're fresh (heard for 10 s, done for 8 s after it), else null. */
+    static String[] caption() {
+        long now = SystemClock.uptimeMillis();
+        boolean fresh = heardAt > 0 && now - heardAt < 10_000 || doneAt > 0 && now - doneAt < 8_000;
+        if (!fresh || heardText.isEmpty() && doneText.isEmpty()) return null;
+        return new String[]{heardText, doneText};
+    }
+
     /** How bright the reactor is: speaking, or just after a command (0 when idle, up to 1). */
     static float glow() {
         float h = (SystemClock.uptimeMillis() - heardAt) / 2500f;

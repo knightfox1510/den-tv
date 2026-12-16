@@ -37,7 +37,12 @@ final class Moments {
     static void compare(Context ctx, Map<String, List<FanHub.Turn>> before, Map<String, List<FanHub.Turn>> after, long now) {
         for (Map.Entry<String, List<FanHub.Turn>> e : after.entrySet()) {
             String[] m = find(e.getKey(), before.get(e.getKey()), e.getValue(), now);
-            if (m != null) play(ctx, m[0], m[1], m[2], e.getValue().get(0).colour);
+            if (m == null) continue;
+            play(ctx, m[0], m[1], m[2], e.getValue().get(0).colour);
+            // Not on Home (where the moment plays)? Jarvis says it, over whatever is on.
+            String front = Helper.front() == null ? "" : Helper.front();
+            if (!front.isEmpty() && !front.equals(HomeSetup.LAUNCHER) && !m[0].equals("drop"))
+                Jarvis.alert(ctx, (m[0].equals("goal") ? "Goal! " : m[1] + "! ") + m[2].replace("\u2013", " to "));
         }
     }
 

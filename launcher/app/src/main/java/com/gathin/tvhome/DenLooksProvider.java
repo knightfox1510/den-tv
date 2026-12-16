@@ -470,7 +470,10 @@ public final class DenLooksProvider extends ContentProvider {
         } else if ("voices".equals(method)) {
             out.putString("json", DenVoice.voices(getContext(), arg));
         } else if ("heard".equals(method)) {
-            DenVoice.heard();   // the Holo Home's reactor lights up: a command came in
+            DenVoice.heard(arg);   // the Holo Home's reactor lights up and its card shows what was heard
+            out.putBoolean("ok", true);
+        } else if ("done".equals(method)) {
+            DenVoice.done(arg);
             out.putBoolean("ok", true);
         } else if ("goodnight".equals(method)) {
             out.putLong("ms", DenVoice.goodnight(getContext()));
