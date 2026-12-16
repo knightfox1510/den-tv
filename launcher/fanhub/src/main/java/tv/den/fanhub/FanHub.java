@@ -245,11 +245,26 @@ final class FanHub {
 
     // ---- live scores with keys -----------------------------------------------------------------------------------
 
-    /** "FC Barcelona" and "Barcelona", "India" and "India Women" are told apart; "Barça" too. */
+    /**
+     * Whether a team in a live list is one of yours. "FC Barcelona" is "Barcelona" and "Barça", but "Mumbai Indians"
+     * is not the domestic side "Mumbai", and "India" is not "India A", "India Women", "India U19" or "India Legends".
+     * A longer name only counts when what's added says nothing about which side it is ("Barcelona" and "Barcelona FC").
+     */
     static boolean same(String ours, String theirs) {
         String a = norm(ours), b = norm(theirs);
-        return !a.isEmpty() && (a.equals(b) || b.startsWith(a + " ") && !b.contains(" women") || a.startsWith(b + " "));
+        if (a.isEmpty() || b.isEmpty()) return false;
+        if (a.equals(b)) return true;
+        if (b.startsWith(a + " ")) return !OTHER_SIDE.matcher(b.substring(a.length() + 1)).find() && CLUB_WORDS.matcher(b.substring(a.length() + 1)).matches();
+        if (a.startsWith(b + " ")) return CLUB_WORDS.matcher(a.substring(b.length() + 1)).matches();
+        return false;
     }
+
+    /** Words that name a different side of the same country or club. */
+    static final java.util.regex.Pattern OTHER_SIDE = java.util.regex.Pattern.compile(
+            "(?i)\\b(women|w|a|b|u ?\\d+|under ?-?\\d+|legends|masters|emerging|xi|academy|ii|reserves|youth|blind|deaf|wheelchair|seniors|juniors)\\b");
+    /** What a club's name may carry and still be the same club. */
+    static final java.util.regex.Pattern CLUB_WORDS = java.util.regex.Pattern.compile(
+            "(?i)(fc|cf|sc|ac|afc|club|football club|de futbol|calcio|cricket|cricket team|national cricket team|national team)");
 
     private static String norm(String n) {
         return clean(n).toLowerCase(Locale.ROOT).replace("barça", "barcelona").replaceAll("^(fc|cf|afc) | (fc|cf|afc)$", "").replaceAll(" cricket$", "").trim();
@@ -308,6 +323,8 @@ final class FanHub {
             if (line.length() == 0) line.append(shortName(mine)).append(" v ").append(shortName(other == null ? "" : other));
             long start = now;
             try { start = Instant.parse(x.optString("dateTimeGMT").replaceAll("Z?$", "Z")).toEpochMilli(); } catch (RuntimeException ignored) { }
+            // A match the list still calls unfinished long after it could have ended isn't live (a stale entry).
+            if (now - start > length("cricket", x.optString("matchType")) + 6 * HOUR) continue;
             String top = line.toString().toUpperCase(Locale.ROOT);
             return new Turn(top, "First ball", start, Math.max(start + length("cricket", x.optString("matchType")), now + 15 * MIN), team.colour, true)
                     .with(ours, top);

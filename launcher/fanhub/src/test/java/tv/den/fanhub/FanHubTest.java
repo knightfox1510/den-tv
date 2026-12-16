@@ -28,6 +28,20 @@ public class FanHubTest {
         return java.time.Instant.ofEpochMilli(ms).toString().replace("Z", "");
     }
 
+    @Test public void onlyYourTeamsCountAsLive() {
+        assertTrue(FanHub.same("FC Barcelona", "Barcelona"));
+        assertTrue(FanHub.same("Barcelona", "FC Barcelona"));
+        assertTrue(FanHub.same("India", "India"));
+        assertTrue(FanHub.same("India", "India Cricket"));
+        assertFalse(FanHub.same("Mumbai Indians", "Mumbai"));
+        assertFalse(FanHub.same("India", "India A"));
+        assertFalse(FanHub.same("India", "India Women"));
+        assertFalse(FanHub.same("India", "India U19"));
+        assertFalse(FanHub.same("India", "India Legends"));
+        assertFalse(FanHub.same("India", "Jammu and Kashmir"));
+        assertTrue(FanHub.same("Royal Challengers Bangalore", "Royal Challengers Bangalore"));
+    }
+
     @Test public void upcomingMatchCountsDown() throws Exception {
         JSONObject next = events("{\"strHomeTeam\":\"Barcelona\",\"strAwayTeam\":\"Real Madrid\",\"strLeague\":\"Spanish La Liga\","
                 + "\"strTimestamp\":\"" + ts(KICKOFF) + "\",\"strStatus\":\"Not Started\",\"intHomeScore\":null}");

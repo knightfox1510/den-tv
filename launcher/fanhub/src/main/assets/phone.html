@@ -246,6 +246,8 @@
       <label for="name" style="margin-top:0">Your name</label>
       <input id="name" maxlength="24">
       <div id="toggles" style="margin-top:8px"></div>
+      <label for="appSize">App size</label>
+      <select id="appSize"><option value="">Normal</option><option value="large">Large (5 across)</option><option value="larger">Extra large (4 across)</option></select>
       <label for="rowPos">App row</label>
       <select id="rowPos"><option value="">Low, near the bottom (default)</option><option value="middle">Middle</option><option value="high">High, just under the clock</option></select>
       <label for="contrast">Text contrast</label>
@@ -379,6 +381,9 @@
       <label for="vaName">Its name</label><input id="vaName" maxlength="20" placeholder="e.g. Jarvis">
       <label for="vaChat">How chatty</label><select id="vaChat"><option value="quiet">Quiet: wake-up and goodnight only</option><option value="balanced">Balanced: about 1 app in 3, and coming back after 20 minutes</option><option value="full">Full: every app and every return</option></select>
       <label for="vaLang">Language</label><select id="vaLang"></select>
+      <label>Voice</label>
+      <div id="vaVoices"><p class="hint">Open this card to see the TV's voices.</p></div>
+      <button id="vaInstall" class="ghost">More voices (opens the TV's speech settings)</button>
       <label for="vaDay">Day volume: <b id="vaDayN"></b></label><input id="vaDay" type="range" min="1" max="15" style="width:100%">
       <label for="vaNight">Night volume: <b id="vaNightN"></b></label><input id="vaNight" type="range" min="1" max="15" style="width:100%">
       <div class="row"><div style="flex:1"><label for="vaFrom">Night from</label><input id="vaFrom" type="time"></div><div style="flex:1"><label for="vaTo">to</label><input id="vaTo" type="time"></div></div>
@@ -1032,7 +1037,7 @@
     $('name').value = (S.settings || {}).greeting_name || '';
     toggles($('toggles'), S.settings || {}, TOGGLES.concat(MOTION));
     $('idle').value = String((S.settings || {}).idle_clock || '-1');
-    $('motionLevel').value = (S.settings || {}).motion || ''; $('contrast').value = (S.settings || {}).contrast || ''; $('rowPos').value = (S.settings || {}).row_pos || ''; $('openAnim').value = (S.settings || {}).open_anim || 'look'; $('backAnim').value = (S.settings || {}).back_anim || 'look';
+    $('motionLevel').value = (S.settings || {}).motion || ''; $('contrast').value = (S.settings || {}).contrast || ''; $('rowPos').value = (S.settings || {}).row_pos || ''; $('appSize').value = (S.settings || {}).app_size || ''; $('openAnim').value = (S.settings || {}).open_anim || 'look'; $('backAnim').value = (S.settings || {}).back_anim || 'look';
     $('teams').value = (S.teams || []).join('\n'); $('shows').value = (S.shows || []).join('\n');
     toggles($('widgets'), S.settings || {}, WIDGETS);
     const h = (await api('/api/hike')).json; $('hikeOn').checked = !!h.on; const hp = $('hikePlace'); hp.innerHTML = '';
@@ -1063,7 +1068,7 @@
     loadTweak();
   });
   $('saveHome').addEventListener('click', async () => {
-    const body = Object.assign({ greeting_name: $('name').value.trim(), idle_clock: +$('idle').value, motion: $('motionLevel').value, contrast: $('contrast').value, row_pos: $('rowPos').value, open_anim: $('openAnim').value, back_anim: $('backAnim').value }, readToggles($('toggles')));
+    const body = Object.assign({ greeting_name: $('name').value.trim(), idle_clock: +$('idle').value, motion: $('motionLevel').value, contrast: $('contrast').value, row_pos: $('rowPos').value, app_size: $('appSize').value, open_anim: $('openAnim').value, back_anim: $('backAnim').value }, readToggles($('toggles')));
     const r = await api('/api/settings', body);
     say($('homeMsg'), r.json.ok ? 'Saved. Home shows it now.' : (r.json.error || 'Couldn\'t save.'), !r.json.ok);
   });
@@ -1253,6 +1258,26 @@
     const r = (await api('/api/assistant', { say: hi ? 'नमस्ते! मैं ' + (n || 'आपका TV') + ' हूँ। सब तैयार है।' : 'Hello. ' + (n ? n + ' here. ' : '') + 'All systems are ready.', lang: $('vaLang').value })).json;
     say($('vaMsg'), r.ok ? 'Listen to the TV.' : (r.error || 'Couldn\'t.'), !r.ok);
   });
+  // The TV's voices for the chosen language: hear each, pick one.
+  async function vaVoices(tries) {
+    const box = $('vaVoices'), lang = $('vaLang').value;
+    const r = (await api('/api/assistant', { voices: lang })).json;
+    if (r.starting && (tries || 0) < 5) { box.innerHTML = '<p class="hint">Starting the TV\'s voice…</p>'; setTimeout(() => vaVoices((tries || 0) + 1), 1500); return; }
+    box.innerHTML = '';
+    const list = r.voices || [];
+    if (!list.length) { box.appendChild(el('p', 'hint', 'The TV has no voice for this language yet. Press More voices, choose the speech engine\'s settings, and install it.')); return; }
+    list.forEach((v) => {
+      const row = el('div', 'rk'); const t = el('div');
+      t.appendChild(el('b', null, (v.name === r.chosen ? '✓ ' : '') + v.label)); t.appendChild(el('small', null, v.name + (v.installed ? '' : ' · downloads when first used')));
+      const hear = el('button', 'ghost', 'Hear'); hear.style.cssText = 'flex:none;width:auto;margin:0 6px 0 0';
+      hear.onclick = () => api('/api/assistant', { try_voice: v.name, lang, text: lang.startsWith('hi') ? 'नमस्ते! सब तैयार है।' : 'Good evening. All systems are ready.' });
+      const pick = el('button', null, v.name === r.chosen ? 'Chosen' : 'Use'); pick.style.cssText = 'flex:none;width:auto;margin:0';
+      pick.onclick = async () => { await vaSave({ voice: v.name }); vaVoices(); };
+      row.appendChild(t); row.appendChild(hear); row.appendChild(pick); box.appendChild(row);
+    });
+  }
+  $('vaInstall').addEventListener('click', async () => { const r = (await api('/api/assistant', { install_voices: true })).json; say($('vaMsg'), r.ok ? 'Opened on the TV: pick the speech engine, then Install voice data.' : 'Open the TV\'s Settings → System → Language → Text-to-speech.', !r.ok); });
+  $('vaLang').addEventListener('change', () => setTimeout(vaVoices, 300));
   $('vaGn').addEventListener('click', async () => { const r = (await api('/api/assistant', { goodnight: true })).json; say($('vaMsg'), r.ok ? 'Goodnight!' : (r.error || 'Couldn\'t.'), !r.ok); });
   function vaPerson() {
     const id = $('vaWho').value, me = vaPeople[id] || {};
@@ -1294,7 +1319,7 @@
       .filter((t) => t.label && t.target);
     await vaPersonSave({ tiles });
   });
-  $('vaCard').addEventListener('toggle', () => { if ($('vaCard').open) { vaLoad(); micStatus(); } });
+  $('vaCard').addEventListener('toggle', () => { if ($('vaCard').open) { vaLoad().then(() => vaVoices()); micStatus(); } });
   async function micStatus() {
     const r = (await api('/api/mic')).json;
     if (!r.mics) return;

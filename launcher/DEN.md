@@ -225,6 +225,20 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   floor, a scan line and rising specks. It sits behind Home's own pills and row, which work as always; still when
   motion is off or Calm.
 - **App row position** (phone: Tweak → Home → App row): low (the launcher's own place), middle or high.
+- **The assistant's reactor** (`DenReactor`): the Holo Home's centre is the assistant's name ("J.A.R.V.I.S") inside
+  rings of ticks, dashes and segments round a bright ring, with a meter that fills with the voice; it turns faster and
+  glows while a command comes in (the Fan Hub tells Home, `heard`) or the voice speaks. The time and date sit under it.
+  Light comets run along the floor grid towards you.
+- **Start-up and wake** (`DenBootView`, Holo Home): switched on from off (Home's first wake within six minutes of
+  boot), the reactor builds ring by ring while a systems check types out, "ALL SYSTEMS ONLINE", and it glides into
+  place (about 5 s; the voice greets with a start-up line). Back from sleep: a flash of the reactor, a ring of light
+  and "WELCOME BACK" (under 2 s).
+- **The voice's voice** (phone: Voice assistant → Voice): the TV's own voices for the language, each to hear and
+  pick; More voices opens the speech engine's settings to install one.
+- **App size** (phone: Tweak → Home → App size): normal, large (5 across) or extra large (4 across).
+- **Only your teams are live.** A live list's team counts only when it is yours: "Mumbai Indians" isn't the domestic
+  "Mumbai", and "India" isn't "India A", "India Women", "India U19" or "India Legends" (`FanHub.same`); and a match
+  the list still calls unfinished long after it could have ended isn't live.
 - **Big & simple Home** (`DenSimpleActivity`), per person: a big clock and date, up to six huge tiles (an app, a
   YouTube search or a web address), a thick white ring on the chosen one and its name read out. Home hands over to
   it while that person watches; Menu shows the full Home until the TV sleeps.

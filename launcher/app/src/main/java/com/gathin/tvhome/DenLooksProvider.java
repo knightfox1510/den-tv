@@ -100,6 +100,8 @@ public final class DenLooksProvider extends ContentProvider {
         c.addRow(new Object[]{DenSettings.MOTION, p.getString(DenSettings.MOTION, "")});
         c.addRow(new Object[]{DenContrast.KEY, p.getString(DenContrast.KEY, "")});
         c.addRow(new Object[]{DenSettings.ROW_POS, p.getString(DenSettings.ROW_POS, "")});
+        int cols = getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE).getInt("columns", 0);
+        c.addRow(new Object[]{"app_size", cols == 5 ? "large" : cols == 4 ? "larger" : ""});
         c.addRow(new Object[]{DenLaunch.OPEN_KEY, p.getString(DenLaunch.OPEN_KEY, "look")});
         c.addRow(new Object[]{DenLaunch.BACK_KEY, p.getString(DenLaunch.BACK_KEY, "look")});
         c.addRow(new Object[]{"screen_care", p.getBoolean("screen_care", false) ? "1" : "0"});
@@ -124,6 +126,13 @@ public final class DenLooksProvider extends ContentProvider {
                 if (m < 0) e.remove(DenSettings.IDLE_CLOCK); else e.putInt(DenSettings.IDLE_CLOCK, Math.min(240, m));
                 n++;
             } catch (NumberFormatException ignored) { }
+        }
+        if (v.containsKey("app_size")) {   // bigger tiles: fewer of them across the screen (the launcher's own columns choice)
+            String size = v.getAsString("app_size");
+            android.content.SharedPreferences.Editor ce = getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE).edit();
+            if ("large".equals(size)) ce.putInt("columns", 5); else if ("larger".equals(size)) ce.putInt("columns", 4); else ce.remove("columns");
+            ce.apply();
+            n++;
         }
         if (v.containsKey("animations")) {
             getContext().getSharedPreferences(Config.SETTINGS_NAME, android.content.Context.MODE_PRIVATE).edit()
@@ -455,7 +464,13 @@ public final class DenLooksProvider extends ContentProvider {
         if (getContext().checkCallingPermission("tv.den.permission.LOOKS") != android.content.pm.PackageManager.PERMISSION_GRANTED
                 && android.os.Binder.getCallingUid() != android.os.Process.myUid()) return out;
         if ("say".equals(method)) {
-            DenVoice.say(getContext(), arg, extras == null ? "" : extras.getString("lang", ""), extras == null ? "reply" : extras.getString("kind", "reply"));
+            DenVoice.say(getContext(), arg, extras == null ? "" : extras.getString("lang", ""), extras == null ? "reply" : extras.getString("kind", "reply"),
+                    extras == null ? null : extras.getString("voice", null));
+            out.putBoolean("ok", true);
+        } else if ("voices".equals(method)) {
+            out.putString("json", DenVoice.voices(getContext(), arg));
+        } else if ("heard".equals(method)) {
+            DenVoice.heard();   // the Holo Home's reactor lights up: a command came in
             out.putBoolean("ok", true);
         } else if ("goodnight".equals(method)) {
             out.putLong("ms", DenVoice.goodnight(getContext()));

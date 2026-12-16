@@ -37,7 +37,7 @@ import java.util.Random;
 final class DenVoice {
     static final String ON = "voice_on", NAME = "voice_name", CHAT = "voice_chat", VOL_DAY = "voice_vol_day", VOL_NIGHT = "voice_vol_night",
             NIGHT_FROM = "voice_night_from", NIGHT_TO = "voice_night_to", NIGHT_MODE = "voice_night_mode", LANG = "voice_lang",
-            PEOPLE = "voice_people", LINES = "voice_lines", USED = "voice_used";
+            PEOPLE = "voice_people", LINES = "voice_lines", USED = "voice_used", VOICE = "voice_voice";
     static final List<String> CHATS = List.of("quiet", "balanced", "full");
     static final int DEFAULT_DAY = 12, DEFAULT_NIGHT = 5;
     private static final long WEEK = 7L * 24 * 3600_000;
@@ -60,6 +60,17 @@ final class DenVoice {
     static boolean on(Context ctx) { return prefs(ctx).getBoolean(ON, false); }
 
     /** 0 when quiet, up to 1 just after each word while speaking: the reactor clock swells with it. */
+    private static volatile long heardAt;
+
+    /** A command just came in from the phone (or, later, the mic): the reactor lights up for a couple of seconds. */
+    static void heard() { heardAt = SystemClock.uptimeMillis(); }
+
+    /** How bright the reactor is: speaking, or just after a command (0 when idle, up to 1). */
+    static float glow() {
+        float h = (SystemClock.uptimeMillis() - heardAt) / 2500f;
+        return Math.max(level(), heardAt == 0 || h >= 1 ? 0 : 0.9f * (1 - h));
+    }
+
     static float level() {
         if (!speaking) return 0;
         float since = (SystemClock.uptimeMillis() - wordAt) / 260f;
@@ -74,7 +85,10 @@ final class DenVoice {
     /** The screen really came on: the next wake greets even if one was said a minute ago. */
     static void screenOn() { wokeAt = -1; }
 
-    static void wake(Context ctx) {
+    static void wake(Context ctx) { wake(ctx, false); }
+
+    /** cold: the TV was switched on from off (its start-up plays, about 5 s), so the greeting waits for it. */
+    static void wake(Context ctx, boolean cold) {
         if (!on(ctx)) return;
         long now = SystemClock.elapsedRealtime();
         if (wokeAt >= 0 && now - wokeAt < 10 * 60_000L) return;   // Home rebuilt (a change from the phone), not a real wake
@@ -82,9 +96,9 @@ final class DenVoice {
         Context app = ctx.getApplicationContext();
         main.postDelayed(() -> new Thread(() -> {
             String match = matchLine(app, System.currentTimeMillis());
-            String line = fill(pick(app, "wake"), app, "", 0) + (match.isEmpty() ? "" : " " + match);
+            String line = fill(pick(app, cold ? "boot" : "wake"), app, "", 0) + (match.isEmpty() ? "" : " " + match);
             main.post(() -> say(app, line, "", "wake"));
-        }).start(), 1800);
+        }).start(), cold ? 4200 : 1800);
     }
 
     private static String openLabel = "";
@@ -332,7 +346,10 @@ final class DenVoice {
     // ---- speaking -----------------------------------------------------------------------------------------------
 
     /** kind: wake, open, back, night, reply or test. At night with "silent", only replies and tests are said. */
-    static void say(Context ctx, String raw, String language, String kind) {
+    static void say(Context ctx, String raw, String language, String kind) { say(ctx, raw, language, kind, null); }
+
+    /** voice: a voice's name to try it out ("" or null: the chosen one). */
+    static void say(Context ctx, String raw, String language, String kind, String voice) {
         // Never read a placeholder out ("{name}"): whatever wasn't filled in is dropped.
         final String text = raw == null ? null : raw.replaceAll("\\{[^}]{0,12}\\}", "").replaceAll(" +([,.!?])", "$1").replaceAll("\\s{2,}", " ").replaceAll("^[,. ]+", "").trim();
         if (text == null || text.isEmpty()) return;
@@ -344,19 +361,55 @@ final class DenVoice {
         main.post(() -> {
             lastLineAt = SystemClock.uptimeMillis();
             if (tts == null) {
-                waiting.add(new String[]{text, lang, kind});
-                tts = new TextToSpeech(app, status -> main.post(() -> {
-                    ready = status == TextToSpeech.SUCCESS;
-                    if (!ready) { tts = null; waiting.clear(); return; }
-                    tts.setOnUtteranceProgressListener(progress(app));
-                    for (String[] w : waiting) speakNow(app, w[0], w[1]);
-                    waiting.clear();
-                }));
+                waiting.add(new String[]{text, lang, kind, voice});
+                startEngine(app);
                 return;
             }
-            if (!ready) { waiting.add(new String[]{text, lang, kind}); return; }
-            speakNow(app, text, lang);
+            if (!ready) { waiting.add(new String[]{text, lang, kind, voice}); return; }
+            speakNow(app, text, lang, voice);
         });
+    }
+
+    /**
+     * The TV's voices for a language, as JSON {starting, engine, voices: [{name, label, network, installed}]}. The
+     * first call starts the engine and says "starting"; ask again a moment later.
+     */
+    static String voices(Context ctx, String lang) {
+        Context app = ctx.getApplicationContext();
+        if (tts == null || !ready) {
+            if (tts == null) main.post(() -> startEngine(app));
+            return "{\"starting\":true,\"voices\":[]}";
+        }
+        try {
+            Locale want = Locale.forLanguageTag(lang == null || lang.isEmpty() ? lang(app) : lang);
+            JSONArray out = new JSONArray();
+            List<android.speech.tts.Voice> list = new ArrayList<>(tts.getVoices());
+            list.sort((a, b) -> a.getName().compareTo(b.getName()));
+            int n = 0;
+            for (android.speech.tts.Voice v : list) {
+                Locale l = v.getLocale();
+                if (!l.getLanguage().equals(want.getLanguage()) || !want.getCountry().isEmpty() && !l.getCountry().equals(want.getCountry())) continue;
+                boolean installed = v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+                String gender = v.getFeatures() == null ? "" : v.getFeatures().contains("male") ? "male" : v.getFeatures().contains("female") ? "female" : "";
+                n++;
+                out.put(new JSONObject().put("name", v.getName()).put("label", "Voice " + n + (gender.isEmpty() ? "" : " (" + gender + ")")
+                        + (v.isNetworkConnectionRequired() ? " · online" : "")).put("installed", installed).put("network", v.isNetworkConnectionRequired()));
+            }
+            return new JSONObject().put("starting", false).put("engine", tts.getDefaultEngine()).put("voices", out).put("chosen", prefs(app).getString(VOICE, "")).toString();
+        } catch (JSONException | RuntimeException e) {
+            return "{\"starting\":false,\"voices\":[]}";
+        }
+    }
+
+    private static void startEngine(Context app) {
+        if (tts != null) return;
+        tts = new TextToSpeech(app, status -> main.post(() -> {
+            ready = status == TextToSpeech.SUCCESS;
+            if (!ready) { tts = null; waiting.clear(); return; }
+            tts.setOnUtteranceProgressListener(progress(app));
+            for (String[] w : waiting) if (w[0] != null) speakNow(app, w[0], w[1], w[3]);
+            waiting.clear();
+        }));
     }
 
     /** Whether the TV can speak (false until the engine has started once and when it is missing). */
@@ -367,11 +420,20 @@ final class DenVoice {
     /** What the voice said last (the Holo Home shows it). */
     static String lastLine() { return lastLine; }
 
-    private static void speakNow(Context app, String text, String lang) {
+    private static void speakNow(Context app, String text, String lang, String tryVoice) {
         lastLine = text;
         Locale loc = Locale.forLanguageTag(lang);
         int ok = tts.isLanguageAvailable(loc);
         tts.setLanguage(ok >= TextToSpeech.LANG_AVAILABLE ? loc : Locale.forLanguageTag("en-IN"));
+        // The chosen voice (or the one being tried), when it speaks this line's language.
+        String want = tryVoice != null && !tryVoice.isEmpty() ? tryVoice : prefs(app).getString(VOICE, "");
+        if (!want.isEmpty()) {
+            try {
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getName().equals(want) && v.getLocale().getLanguage().equals(loc.getLanguage())) { tts.setVoice(v); break; }
+                }
+            } catch (RuntimeException ignored) { }   // some engines throw while listing
+        }
         DenPeople.Person p = DenPeople.current(app);
         boolean simple = person(app, p == null ? "" : p.id).optBoolean("simple", false);
         tts.setSpeechRate(simple ? 0.85f : 1f);

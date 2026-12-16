@@ -207,6 +207,15 @@ final class Api {
             return ok(true);
         }
         if (in.optBoolean("goodnight")) return Jarvis.goodnight(ctx) ? ok(true) : fail(helperNeeded());
+        if (in.has("voices")) return Jarvis.voices(ctx, in.optString("voices")).put("ok", true);
+        if (in.has("try_voice")) {
+            Jarvis.tryVoice(ctx, in.optString("try_voice"), in.optString("lang"), in.optString("text", "Hello. All systems are ready."));
+            return ok(true);
+        }
+        if (in.optBoolean("install_voices")) {
+            return ok(Timers.open(ctx, new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    || Timers.open(ctx, new Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        }
         boolean saved = true;
         if (in.length() > 0) saved = Jarvis.saveVoice(ctx, in);
         JSONObject v = Jarvis.voice(ctx);

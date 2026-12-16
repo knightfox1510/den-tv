@@ -33,6 +33,16 @@ final class DenVoiceLines {
                     "{greet}, {name}. I have been expecting you.",
                     "Hello again{,addr}. The big screen reporting for duty.",
                     "{greet}{,addr}. All lights green.")),
+            Map.entry("boot", List.of(
+                    "All systems online. {greet}, {name}.",
+                    "Start-up complete. {greet}{,addr}.",
+                    "Systems check complete. Everything is in order{,addr}.",
+                    "Powered up and ready. {greet}, {name}.",
+                    "Good to be back online. {greet}{,addr}.",
+                    "Boot sequence complete. What shall we watch{,addr}?")),
+            Map.entry("boot_hi", List.of(
+                    "सभी सिस्टम तैयार हैं। {greet}, {name}।",
+                    "स्टार्ट-अप पूरा हुआ। {greet}{,addr}।")),
             Map.entry("open", List.of(
                     "{app}. Good choice{,addr}.",
                     "Opening {app}. Enjoy.",

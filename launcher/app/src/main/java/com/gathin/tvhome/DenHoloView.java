@@ -31,13 +31,14 @@ import java.util.Random;
  */
 final class DenHoloView extends FrameLayout {
     private static final Uri TURNS = Uri.parse("content://tv.den.fanhub.games/turns");
-    private static final float RX = 430, RY = 372;   // the reactor's centre on the 1920x1080 grid
+    private static final float RX = 430, RY = 340, RR = 280;   // the reactor's centre and size on the 1920x1080 grid
 
     private final int accent;
     private final boolean moving;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final float[][] specks = new float[42][3];
+    private final float[][] comets = new float[10][3];   // {line -7..7, phase, ms per run}
     private final long start = SystemClock.uptimeMillis();
     private final Typeface mono, light, bold;
     private java.util.List<String[]> turns = new java.util.ArrayList<>();   // {title, when, live}
@@ -91,20 +92,8 @@ final class DenHoloView extends FrameLayout {
         bold = android.os.Build.VERSION.SDK_INT >= 28 ? Typeface.create(outfit, 700, false) : Typeface.DEFAULT_BOLD;
         Random random = new Random(7);
         for (float[] s : specks) { s[0] = random.nextFloat() * 1920; s[1] = random.nextFloat() * 1080; s[2] = 0.3f + random.nextFloat() * 0.7f; }
-        float scale = 1.28f;
-        DenClockView reactor = new DenClockView(ctx, clock.startsWith("reactor") ? clock : "reactor", String.format("#%06X", accent & 0xffffff), scale);
-        reactor.setTag("holo-clock");
-        addView(reactor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-
-    @Override protected void onLayout(boolean changed, int l, int top, int right, int bottom) {
-        float s = getWidth() / 1920f;
-        View c = getChildAt(0);
-        if (c != null) {
-            int w = c.getMeasuredWidth(), h = c.getMeasuredHeight();
-            int x = Math.round(RX * s - w / 2f), y = Math.round(RY * s - h / 2f);
-            c.layout(x, y, x + w, y + h);
-        }
+        Random r2 = new Random(11);
+        for (float[] cm : comets) { cm[0] = r2.nextInt(15) - 7; cm[1] = r2.nextFloat(); cm[2] = 2600 + r2.nextFloat() * 1800; }
     }
 
     @Override protected void onAttachedToWindow() {
@@ -122,29 +111,10 @@ final class DenHoloView extends FrameLayout {
     @Override protected void onDraw(Canvas c) {
         float s = getWidth() / 1920f;
         long el = frozenAt >= 0 ? frozenAt : SystemClock.uptimeMillis() - start;
-        float level = DenVoice.level();
+        float glow = DenVoice.glow();
         c.save();
         c.scale(s, s);
-        p.setStyle(Paint.Style.FILL);
-        // Glow behind the reactor, brighter while the voice speaks.
-        p.setShader(new RadialGradient(RX, RY, 420, a(accent, 0.22f + level * 0.25f), 0, Shader.TileMode.CLAMP));
-        c.drawRect(RX - 420, RY - 420, RX + 420, RY + 420, p);
-        p.setShader(null);
-        floor(c, el);
-        // A ring of ticks round the reactor, turning slowly the other way.
-        p.setStyle(Paint.Style.STROKE);
-        float turn = moving ? -(el % 90_000) / 90_000f * 360f : 0;
-        c.save();
-        c.rotate(turn, RX, RY);
-        for (int i = 0; i < 90; i++) {
-            double an = Math.toRadians(i * 4);
-            boolean major = i % 5 == 0;
-            p.setStrokeWidth(major ? 3 : 1.5f);
-            p.setColor(a(accent, major ? 0.55f : 0.25f));
-            float r0 = major ? 300 : 308;
-            c.drawLine(RX + (float) Math.cos(an) * r0, RY + (float) Math.sin(an) * r0, RX + (float) Math.cos(an) * 318, RY + (float) Math.sin(an) * 318, p);
-        }
-        c.restore();
+        comets(c, el);
         // Specks rising.
         p.setStyle(Paint.Style.FILL);
         for (float[] sp : specks) {
@@ -152,36 +122,59 @@ final class DenHoloView extends FrameLayout {
             p.setColor(a(Color.WHITE, 0.08f + 0.25f * sp[2]));
             c.drawCircle(sp[0], y, 1.2f + sp[2] * 1.6f, p);
         }
+        // The reactor: turning, quicker while it's lit.
+        spin += moving ? (frameGap(el) / 1000f) * (14 + glow * 90) : 0;
+        Context ctx = getContext();
+        String vname = DenVoice.prefs(ctx).getString(DenVoice.NAME, "");
+        String status = !DenVoice.on(ctx) ? "STANDBY" : DenVoice.level() > 0 ? "SPEAKING" : glow > 0 ? "LISTENING" : "ONLINE";
+        DenReactor.draw(c, p, t, RX, RY, RR, accent, spin, glow, 1, DenReactor.dotted(vname.isEmpty() ? "den" : vname), status, light, mono);
         texts(c);
         panels(c);
-        // The scan line.
-        if (moving) {
-            float y = (el % 7000) / 7000f * 1180 - 50;
-            p.setShader(new LinearGradient(0, y - 40, 0, y + 40, new int[]{0, a(accent, 0.07f), 0}, null, Shader.TileMode.CLAMP));
-            c.drawRect(0, y - 40, 1920, y + 40, p);
-            p.setShader(null);
-        }
         c.restore();
-        if (moving) postInvalidateDelayed(level > 0 ? 33 : 40);
+        if (moving) postInvalidateDelayed(glow > 0 ? 33 : 40);
         else postInvalidateDelayed(30_000);
     }
 
-    /** Pulses of light running down the floor grid from the horizon, nearer ones faster, like the floor moving under you. */
-    private void floor(Canvas c, long el) {
-        float hz = 640, H = 1080;
-        p.setStyle(Paint.Style.STROKE);
-        for (int k = 0; k < 4; k++) {
-            float f = moving ? ((el / 2400f) + k / 4f) % 1f : k / 4f;
-            float y = hz + (H - hz) * f * f;
-            p.setStrokeWidth(1 + f * 3);
-            p.setColor(a(accent, 0.35f * (1 - f) + 0.08f));
-            c.drawLine(0, y, 1920, y, p);
-        }
-        p.setStrokeWidth(2);
-        p.setColor(a(accent, 0.55f));
-        c.drawLine(0, hz, 1920, hz, p);
+    private float spin;
+    private long lastFrame = -1;
+
+    private long frameGap(long el) {
+        long gap = lastFrame < 0 ? 0 : Math.min(200, el - lastFrame);
+        lastFrame = el;
+        return gap;
     }
 
+    /**
+     * Light comets running along the floor grid from the horizon towards you, faster as they come near, each with a
+     * fading tail; the horizon itself breathes.
+     */
+    private void comets(Canvas c, long el) {
+        float vx = 960, hz = 640, H = 1080;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        float breathe = moving ? 0.45f + 0.15f * (float) Math.sin(el / 1400.0) : 0.5f;
+        p.setStrokeWidth(2);
+        p.setColor(a(accent, breathe));
+        c.drawLine(0, hz, 1920, hz, p);
+        if (!moving) return;
+        for (float[] cm : comets) {
+            float f = ((el / cm[2]) + cm[1]) % 1f;
+            float head = f * f, tail = Math.max(0, f - 0.12f);
+            tail = tail * tail;
+            float bx = vx + cm[0] * 300;
+            float x1 = vx + (bx - vx) * tail, y1 = hz + (H - hz) * tail, x2 = vx + (bx - vx) * head, y2 = hz + (H - hz) * head;
+            p.setShader(new LinearGradient(x1, y1, x2, y2, 0, a(accent, 0.9f * (1 - f * 0.4f)), Shader.TileMode.CLAMP));
+            p.setStrokeWidth(1.5f + head * 4);
+            c.drawLine(x1, y1, x2, y2, p);
+            p.setShader(null);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(a(0xffffffff, 0.8f * (1 - f * 0.5f)));
+            c.drawCircle(x2, y2, 1.5f + head * 3.5f, p);
+            p.setStyle(Paint.Style.STROKE);
+        }
+    }
+
+    /** The greeting over the reactor; the time and date under it. */
     private void texts(Canvas c) {
         Context ctx = getContext();
         DenPeople.Person who = DenPeople.current(ctx);
@@ -194,15 +187,31 @@ final class DenHoloView extends FrameLayout {
         t.setTextSize(22);
         t.setColor(a(accent, 0.9f));
         t.setShadowLayer(8, 0, 0, 0xcc000000);
-        c.drawText(greet, RX, 58, t);
+        c.drawText(greet, RX, 40, t);
+        // The time, big and thin, with the date beside it.
+        String time = DateFormat.getTimeFormat(ctx).format(new java.util.Date()).replace(" AM", "").replace(" PM", "").replace(" am", "").replace(" pm", "");
+        String date = DateFormat.format("EEEE  ·  d MMMM", System.currentTimeMillis()).toString().toUpperCase(Locale.ROOT);
         t.setTypeface(light);
-        t.setLetterSpacing(0.18f);
-        t.setTextSize(26);
-        t.setColor(0xe6ffffff);
-        c.drawText(DateFormat.format("EEEE  ·  d MMMM", System.currentTimeMillis()).toString().toUpperCase(Locale.ROOT), RX, 708, t);
+        t.setLetterSpacing(0.02f);
+        t.setTextSize(64);
+        float tw = t.measureText(time);
+        t.setLetterSpacing(0.16f);
+        t.setTextSize(22);
+        float dw = t.measureText(date);
+        float x0 = RX - (tw + 28 + dw) / 2;
+        t.setTextAlign(Paint.Align.LEFT);
+        t.setLetterSpacing(0.02f);
+        t.setTextSize(64);
+        t.setColor(0xf2ffffff);
+        t.setShadowLayer(14, 0, 0, a(accent, 0.7f));
+        c.drawText(time, x0, 712, t);
+        t.setShadowLayer(8, 0, 0, 0xcc000000);
+        t.setLetterSpacing(0.16f);
+        t.setTextSize(22);
+        t.setColor(0xd9ffffff);
+        c.drawText(date, x0 + tw + 28, 700, t);
         t.setLetterSpacing(0);
         t.clearShadowLayer();
-        t.setTextAlign(Paint.Align.LEFT);
     }
 
     /** The glass panels: what's next (taking turns every 8 seconds when there's more than one), and the voice. */

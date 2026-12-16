@@ -321,7 +321,33 @@ final class Jarvis {
     // ---- doing it -----------------------------------------------------------------------------------------------
 
     /** Understands and runs a sentence; the phone gets what was done and said. */
+    /** Tells Home a command came in, so the reactor lights up while it's worked out. */
+    static void heard(Context ctx) {
+        try { ctx.getContentResolver().call(Uri.parse(L), "heard", null, null); } catch (RuntimeException ignored) { }
+    }
+
+    /** The TV's voices for a language (Home's DenVoice.voices), as JSON. */
+    static JSONObject voices(Context ctx, String lang) throws JSONException {
+        try {
+            Bundle b = ctx.getContentResolver().call(Uri.parse(L), "voices", lang, null);
+            if (b != null && b.getString("json") != null) return new JSONObject(b.getString("json"));
+        } catch (RuntimeException ignored) { }
+        return new JSONObject().put("voices", new JSONArray()).put("error", "Update den-tv to pick a voice.");
+    }
+
+    /** Says a sample in one voice. */
+    static void tryVoice(Context ctx, String voice, String lang, String text) {
+        try {
+            Bundle extras = new Bundle();
+            extras.putString("lang", lang == null ? "" : lang);
+            extras.putString("kind", "test");
+            extras.putString("voice", voice);
+            ctx.getContentResolver().call(Uri.parse(L), "say", text, extras);
+        } catch (RuntimeException ignored) { }
+    }
+
     static JSONObject ask(Context ctx, String text) throws JSONException {
+        heard(ctx);
         String name = voice(ctx).optString("name", "");
         JSONObject plan = rules(text, name);
         String note = "";
@@ -714,7 +740,7 @@ final class Jarvis {
 
     static boolean saveVoice(Context ctx, JSONObject in) {
         ContentValues v = new ContentValues();
-        for (String k : new String[]{"on", "name", "chat", "vol_day", "vol_night", "night_from", "night_to", "night_mode", "lang"}) {
+        for (String k : new String[]{"on", "name", "chat", "vol_day", "vol_night", "night_from", "night_to", "night_mode", "lang", "voice"}) {
             if (!in.has(k)) continue;
             Object x = in.opt(k);
             v.put(k, x instanceof Boolean ? ((Boolean) x ? "1" : "0") : String.valueOf(x));

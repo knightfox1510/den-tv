@@ -501,6 +501,25 @@ public class DenScreensTest {
         }
     }
 
+    /** The Holo Home's start-up (four moments) and its wake from sleep (two), on one sheet. */
+    @Test public void bootSheet() throws IOException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        long[][] runs = {{1, 600}, {1, 1900}, {1, 3500}, {1, 4600}, {0, 350}, {0, 900}};
+        Bitmap sheet = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        Canvas sc = new Canvas(sheet);
+        for (int i = 0; i < runs.length; i++) {
+            Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawColor(0xff0b1a2a);   // stands in for Home behind it
+            DenBootView v = new DenBootView(ctx, runs[i][0] == 1, 0xff38d8ff, "Jarvis");
+            layout(v, 1920, 1080);
+            v.frozenAt = runs[i][1];
+            v.draw(c);
+            sc.drawBitmap(Bitmap.createScaledBitmap(b, 640, 360, true), (i % 3) * 640, (i / 3) * 360, null);
+        }
+        save(sheet, "boot");
+    }
+
     /** Big & simple Home: six big tiles, the first one picked. */
     @Test public void simpleHome() throws IOException, org.json.JSONException {
         Context ctx = RuntimeEnvironment.getApplication();

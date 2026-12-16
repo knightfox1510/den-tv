@@ -27,6 +27,7 @@ final class DenLayer {
     private Watcher figure;   // your character, when one is on Home
     private final List<Watcher> others = new java.util.ArrayList<>();   // focus effects
     private DenLooks.Look look;
+    private DenHoloView holo;   // the Holo Home, for the Reactor looks
     private final DenMoments.Player moments = this::play;
 
     /** What follows the focused tile: DenEyesView or DenWatcherView. x, y in screen pixels; label is the tile's name. */
@@ -160,7 +161,7 @@ final class DenLayer {
         layer.look = look;
         DenMoments.attach(layer.moments);
         DenIcons.use(look == null ? "" : look.icons, look == null ? "" : look.accent, look == null ? "" : look.id);
-        if (look != null && look.holo) DenHoloView.attach(activity, look, motion);   // the Holo Home: its own big reactor clock
+        if (look != null && look.holo) layer.holo = DenHoloView.attach(activity, look, motion);   // the Holo Home: its own reactor and clock
         else if (look != null) clock(activity, look);
         int accent = 0xffff4d6d;
         if (look != null) {
@@ -281,10 +282,11 @@ final class DenLayer {
             return;
         }
         wakePending = false;
+        boolean cold = DenBootView.coldStart();   // switched on from off, not woken from sleep
         DenLaunch.forget();   // a wake plays instead
         DenVoice.forget();
-        DenVoice.wake(activity);
-        if (motion && DenSettings.wake(activity)) wake();
+        DenVoice.wake(activity, cold);
+        if (motion && DenSettings.wake(activity)) wake(cold);
     }
 
     void onDestroy() {
@@ -301,9 +303,15 @@ final class DenLayer {
      * stays opaque; only covers on top fade, so an interrupted animation can never leave Home invisible, and the
      * next wake clears any cover left behind.
      */
-    private void wake() {
+    private void wake(boolean cold) {
         View home = content.getChildAt(0);
         if (home == null) return;
+        if (holo != null && look != null && !DenSettings.calm(activity)) {   // the Holo Home's own start-up or wake
+            int accent;
+            try { accent = android.graphics.Color.parseColor(look.accent); } catch (RuntimeException e) { accent = 0xff38d8ff; }
+            DenBootView.play(content, cold, accent, DenVoice.prefs(activity).getString(DenVoice.NAME, ""));
+            return;
+        }
         if (look != null && !"bloom".equals(look.wake) && !DenSettings.calm(activity)) {   // Calm: the plain bloom
             int accent;
             try { accent = android.graphics.Color.parseColor(look.accent); } catch (RuntimeException e) { accent = 0xffff4d6d; }
