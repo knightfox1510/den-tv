@@ -37,12 +37,7 @@ final class DenHoloFocus extends View {
         if (v == null || v.getWidth() == 0) return;
         boolean again = v == last && SystemClock.uptimeMillis() - at < 1500;   // the row settled: just follow it
         last = v;
-        v.getLocationOnScreen(where);
-        getLocationOnScreen(mine);
-        float sx = v.getScaleX(), sy = v.getScaleY();
-        float w = v.getWidth() * Math.max(1, sx), h = v.getHeight() * Math.max(1, sy);
-        float cx = where[0] - mine[0] + v.getWidth() * sx / 2f, cy = where[1] - mine[1] + v.getHeight() * sy / 2f;
-        tile.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        measure(v);
         if (again) { invalidate(); return; }
         at = SystemClock.uptimeMillis();
         if (moving) {
@@ -53,8 +48,28 @@ final class DenHoloFocus extends View {
         invalidate();
     }
 
+    /**
+     * Where the tile is drawn now, as it looks: its place on screen with its scale (it grows when picked, after the
+     * brackets first lock on, so this is measured again every frame while anything moves).
+     */
+    private void measure(View v) {
+        v.getLocationOnScreen(where);   // the scaled tile's top-left corner
+        getLocationOnScreen(mine);
+        float w = v.getWidth() * v.getScaleX(), h = v.getHeight() * v.getScaleY();
+        float l = where[0] - mine[0], t = where[1] - mine[1];
+        tile.set(l, t, l + w, t + h);
+    }
+
     @Override protected void onDraw(Canvas c) {
         if (at < 0) return;
+        View v = last;
+        boolean growing = false;
+        if (v != null && v.isAttachedToWindow() && v.getWidth() > 0) {
+            float before = tile.width();
+            measure(v);
+            growing = Math.abs(tile.width() - before) > 0.5f;
+            if (!v.isFocused() && !v.hasFocus()) return;   // the row moved on to something that isn't a tile
+        }
         float el = moving ? SystemClock.uptimeMillis() - at : 10_000;
         float lock = Math.min(1, el / 280f);   // the brackets close in
         float pad = 34 - 22 * lock, arm = Math.min(tile.width(), tile.height()) * 0.22f;
@@ -82,6 +97,6 @@ final class DenHoloFocus extends View {
             c.restore();
             p.setShader(null);
         }
-        if (moving && el < 1000) postInvalidateOnAnimation();
+        if (SystemClock.uptimeMillis() - at < 1000 || growing) postInvalidateOnAnimation();   // the tile's zoom takes about a quarter second
     }
 }

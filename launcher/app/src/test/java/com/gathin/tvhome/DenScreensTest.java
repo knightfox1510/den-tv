@@ -537,6 +537,24 @@ public class DenScreensTest {
         save(b, "holo-idle");
     }
 
+    /** The Holo Home with the morning brief up: its items in the right-hand column, the row left alone. */
+    @Test public void holoBrief() throws IOException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        DenVoice.showBrief("[{\"label\":\"WEATHER\",\"text\":\"Thane  24°  Clear  ·  29° / 18°\"},{\"label\":\"AIR QUALITY\",\"text\":\"Thane air 171, unhealthy · PM2.5 90\"},"
+                + "{\"label\":\"ON YOUR LIST\",\"text\":\"A new episode of The Bear is out on JioHotstar.\"},{\"label\":\"MARKETS\",\"text\":\"SENSEX 83,528 ▼1.27%   NIFTY 50 25,667 ▼1.02%\"}]");
+        DenHoloView v = new DenHoloView(ctx, "reactor", 0xff38d8ff, false);
+        v.briefForTest = true;
+        v.frozenAt = 1000;
+        layout(v, 1920, 1080);
+        Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        Bitmap wall = BitmapFactory.decodeFile("../../themes/den-mix/wallpapers/95-cyan-core.jpg");
+        Canvas c = new Canvas(b);
+        if (wall != null) c.drawBitmap(Bitmap.createScaledBitmap(wall, 1920, 1080, true), 0, 0, null);
+        v.draw(c);
+        org.junit.Assert.assertNotNull(DenVoice.brief());
+        save(b, "holo-brief");
+    }
+
     /** The frames for the Jarvis mode reel (app/build/den-reel), with -Pden.screens=1 --tests '*DenScreensTest.reelFrames'. */
     @Test public void reelFrames() throws IOException {
         Context ctx = RuntimeEnvironment.getApplication();

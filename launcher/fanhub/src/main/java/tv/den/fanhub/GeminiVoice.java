@@ -31,6 +31,8 @@ final class GeminiVoice {
 
     private GeminiVoice() {}
 
+    private static volatile int working;
+
     static boolean known(String voice) {
         for (String[] v : VOICES) if (v[0].equals(voice)) return true;
         return false;
@@ -50,9 +52,13 @@ final class GeminiVoice {
                 .put("generationConfig", new JSONObject().put("responseModalities", new JSONArray().put("AUDIO"))
                         .put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", voice)))));
         IOException last = null;
-        for (String m : MODELS) {
+        for (int k = 0; k < MODELS.length; k++) {
+            int i = (working + k) % MODELS.length;   // the model that worked last time first: no waiting on one the key can't use
+            String m = MODELS[i];
             try {
-                return pcm(post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", body.toString(), key));
+                byte[] out = pcm(post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", body.toString(), key));
+                working = i;
+                return out;
             } catch (IOException e) {
                 last = e;
                 if (!String.valueOf(e.getMessage()).contains("HTTP 404") && !String.valueOf(e.getMessage()).contains("HTTP 400")) throw e;

@@ -257,7 +257,12 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   the TV's memory, storage, Wi-Fi and phone address along the bottom. Hold OK for den-tv's setup; Menu forgets phones.
 - **Morning and evening brief** (Fan Hub `Brief`, phone: Voice assistant → Brief). The first wake between 5 and 12,
   or between 4 and 11 pm, says the weather, the air, today's matches and new episodes, what's coming up this week and
-  (mornings) the markets, and Holo Home shows them as glass panels for 40 seconds. "Brief me" any time.
+  (mornings) the markets, and Holo Home shows them for 40 seconds as glass panels in the right-hand column, in place
+  of Up next and the voice card, so the app row stays as it is. The idle command centre (3 minutes with no key) hides
+  the row completely while it's up.
+- **Gemini's voice starts sooner**: a line is asked for in parts, the first sentence on its own, and each part plays
+  as soon as it's back while the rest is made; on a wake, the sound is made while the start-up plays. The Fan Hub
+  remembers which speech model works for the key. "Brief me" any time.
 - **Find anything** (Fan Hub `Tmdb`, `FindActivity`): "find The Bear", "where can I watch Pushpa 2", "X kahan
   dekhun". With a free TMDB key (phone: TV → Keys) a panel shows the poster and the services that stream it in India,
   each opening it on this TV (Netflix and Prime search, YouTube, or the app). Without a key, the TV's search.

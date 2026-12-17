@@ -132,7 +132,14 @@ final class DenHoloView extends FrameLayout {
         String status = !DenVoice.on(ctx) ? "STANDBY" : DenVoice.level() > 0 ? "SPEAKING" : glow > 0 ? "LISTENING" : "ONLINE";
         DenReactor.draw(c, p, t, RX, RY, RR, accent, spin, glow, 1, DenReactor.dotted(vname.isEmpty() ? "den" : vname), status, light, mono);
         texts(c);
-        panels(c);
+        Object[] up = DenVoice.brief();
+        briefK = briefForTest ? 1 : up != null ? Math.min(1, briefK + 0.06f) : Math.max(0, briefK - 0.08f);
+        if (briefK < 1) {   // Up next and the voice give way to the brief
+            int layer = briefK > 0 ? c.saveLayerAlpha(0, 0, 1920, 1080, Math.round((1 - briefK) * 255)) : -1;
+            panels(c);
+            if (layer >= 0) c.restoreToCount(layer);
+        }
+        brief(c, el);
         idle(c, el);
         c.restore();
         if (moving) postInvalidateDelayed(glow > 0 ? 33 : 40);
@@ -153,23 +160,97 @@ final class DenHoloView extends FrameLayout {
     /** Any key on Home: back from the command centre. */
     static void poke() { lastInput = SystemClock.uptimeMillis(); }
 
-    private void idle(Canvas c, long el) {
+    /** The brief's panels in the right-hand column (0..1 while they're up), in place of Up next and the voice. */
+    private float briefK;
+
+    /**
+     * The brief, said when the TV wakes: its items stacked in the right-hand column, so the app row stays as it is
+     * (you're likely about to pick something).
+     */
+    private void brief(Canvas c, long el) {
         Object[] brief = DenVoice.brief();
-        boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS || brief != null;
-        idleK = idleForTest ? 1 : want ? Math.min(1, idleK + (brief != null ? 0.06f : 0.02f)) : 0;   // up slowly, back at once
-        float homeAlpha = 1 - 0.85f * idleK;
+        if (briefK <= 0 || brief == null && !briefForTest) return;
+        String[][] items = brief == null ? new String[0][] : (String[][]) brief[1];
+        float x = 1110, w = 700, y0 = 250 + (1 - briefK) * 30;
+        t.setTypeface(mono);
+        t.setLetterSpacing(0.3f);
+        t.setTextSize(20);
+        t.setColor(a(accent, briefK));
+        c.drawText(brief == null ? "" : (String) brief[0], x + 4, y0 - 14, t);
+        t.setLetterSpacing(0);
+        int n = Math.min(4, items.length);
+        float gap = 10, h = n <= 2 ? 120 : n == 3 ? 104 : 80;
+        int lit = n == 0 ? 0 : (int) ((el / 2500) % n);
+        for (int i = 0; i < n; i++) {
+            float y = y0 + i * (h + gap);
+            glass(c, x, y, w, h);
+            if (i == lit) { p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(a(accent, 0.8f * briefK)); r.set(x, y, x + w, y + h); c.drawRoundRect(r, 18, 18, p); }
+            label(c, items[i][0], x + 26, y + 32, a(accent, briefK));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3})").matcher(items[i][1]);
+            boolean gauge = items[i][0].toUpperCase(Locale.ROOT).contains("AIR") && m.find();
+            t.setTypeface(light);
+            t.setTextSize(h >= 100 ? 28 : 25);
+            t.setColor(a(Color.WHITE, briefK));
+            float tw = w - 52 - (gauge ? 90 : 0);
+            String[] two = wrap(items[i][1], tw, h >= 100 ? 2 : 1);
+            for (int k = 0; k < two.length; k++) c.drawText(two[k], x + 26, y + (h >= 100 ? 70 : 64) + k * 34, t);
+            if (gauge) dial(c, Integer.parseInt(m.group(1)), x + w - 60, y + h / 2 + 6, 32, briefK);
+        }
+    }
+
+    /** Text in up to n lines of a width; the last cut with an ellipsis. */
+    private String[] wrap(String text, float width, int n) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String tryLine = line.length() == 0 ? word : line + " " + word;
+            if (t.measureText(tryLine) > width && line.length() > 0) {
+                if (out.size() == n - 1) { line.append(" ").append(word); break; }
+                out.add(line.toString());
+                line = new StringBuilder(word);
+            } else line = new StringBuilder(tryLine);
+        }
+        if (line.length() > 0 && out.size() < n) out.add(fit(line.toString(), width, t));
+        return out.toArray(new String[0]);
+    }
+
+    /** Air quality as a dial: 0 good to 300 very poor. */
+    private void dial(Canvas c, int aqi, float gx, float gy, float gr, float k) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(gr > 40 ? 10 : 7);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(a(0xffffffff, 0.15f * k));
+        r.set(gx - gr, gy - gr, gx + gr, gy + gr);
+        c.drawArc(r, 150, 240, false, p);
+        int col = aqi <= 50 ? 0xff5ee08a : aqi <= 100 ? 0xffffd36e : aqi <= 150 ? 0xffffa040 : 0xffff5a5a;
+        p.setColor(a(col, k));
+        c.drawArc(r, 150, 240 * Math.min(1, aqi / 300f) * Math.min(1, k * 1.5f), false, p);
+        t.setTypeface(light);
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setTextSize(gr > 40 ? 30 : 22);
+        t.setColor(a(col, k));
+        c.drawText(String.valueOf(aqi), gx, gy + (gr > 40 ? 10 : 8), t);
+        t.setTextAlign(Paint.Align.LEFT);
+    }
+
+    boolean briefForTest;
+
+    private void idle(Canvas c, long el) {
+        boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS;
+        idleK = idleForTest ? 1 : want ? Math.min(1, idleK + 0.02f) : 0;   // up slowly, back at once
+        // Idle: the row and everything under it fade right out, so the panels have the space to themselves.
+        float homeAlpha = 1 - idleK;
         if (homeBox != null && Math.abs(homeBox.getAlpha() - homeAlpha) > 0.01f) homeBox.setAlpha(homeAlpha);
         if (glassBand != null && Math.abs(glassBand.getAlpha() - homeAlpha) > 0.01f) glassBand.setAlpha(homeAlpha);
         if (idleK <= 0) return;
         java.util.List<String[]> cards = new java.util.ArrayList<>();
-        if (brief != null) { for (String[] l : (String[][]) brief[1]) cards.add(l); }
-        else for (String[] l : DenWidgets.now(getContext())) if (cards.size() < 4) cards.add(l);
+        for (String[] l : DenWidgets.now(getContext())) if (cards.size() < 3) cards.add(l);
         if (cards.isEmpty()) cards.add(new String[]{"YOUR WIDGETS", "Add markets, weather and more on the phone: Tweak → Your widgets"});
         t.setTypeface(mono);
         t.setLetterSpacing(0.3f);
         t.setTextSize(20);
         t.setColor(a(accent, idleK));
-        c.drawText(brief != null ? (String) brief[0] : "COMMAND CENTRE", 110, 790, t);
+        c.drawText("COMMAND CENTRE", 110, 790, t);
         t.setLetterSpacing(0);
         float w = (1700 - (cards.size() - 1) * 30f) / cards.size();
         int lit = (int) ((el / 2500) % cards.size());   // a scan light moves across the panels
@@ -204,24 +285,7 @@ final class DenHoloView extends FrameLayout {
                 } else line = new StringBuilder(tryLine);
             }
             if (lines3 < 3 && line.length() > 0) c.drawText(fit(line.toString(), tw, t), x + 26, ly, t);
-            if (gauge) {   // air quality as a dial: 0 good to 300 very poor
-                int aqi = Integer.parseInt(m.group(1));
-                float gx = x + w - 90, gy = y + 110, gr = 52;
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(10);
-                p.setStrokeCap(Paint.Cap.ROUND);
-                p.setColor(a(0xffffffff, 0.15f * idleK));
-                r.set(gx - gr, gy - gr, gx + gr, gy + gr);
-                c.drawArc(r, 150, 240, false, p);
-                int col = aqi <= 50 ? 0xff5ee08a : aqi <= 100 ? 0xffffd36e : aqi <= 150 ? 0xffffa040 : 0xffff5a5a;
-                p.setColor(a(col, idleK));
-                c.drawArc(r, 150, 240 * Math.min(1, aqi / 300f) * Math.min(1, idleK * 1.5f), false, p);
-                t.setTextAlign(Paint.Align.CENTER);
-                t.setTextSize(30);
-                t.setColor(a(col, idleK));
-                c.drawText(String.valueOf(aqi), gx, gy + 10, t);
-                t.setTextAlign(Paint.Align.LEFT);
-            }
+            if (gauge) dial(c, Integer.parseInt(m.group(1)), x + w - 90, y + 110, 52, idleK);
         }
     }
 

@@ -126,15 +126,18 @@ final class DenVoice {
         if (wokeAt >= 0 && now - wokeAt < 10 * 60_000L) return;   // Home rebuilt (a change from the phone), not a real wake
         wokeAt = now;
         Context app = ctx.getApplicationContext();
-        main.postDelayed(() -> new Thread(() -> {
+        long sayAt = SystemClock.uptimeMillis() + (cold ? 4200 : 1800);   // when the start-up or wake animation is done
+        // The line is put together, and Gemini starts making its sound, straight away, while the animation plays.
+        new Thread(() -> {
             String match = matchLine(app, System.currentTimeMillis());
             boolean home = welcoming();
             welcomeAt = 0;
             String greeting = fill(pick(app, home ? "welcome" : cold ? "boot" : "wake"), app, "", 0);
             String brief = briefNow(app, home);   // the first wake of the morning or evening: the brief instead of the match line
             String line = greeting + (!brief.isEmpty() ? " " + brief : match.isEmpty() ? "" : " " + match);
-            main.post(() -> say(app, line, "", "wake"));
-        }).start(), cold ? 4200 : 1800);
+            prepare(app, line);
+            main.postAtTime(() -> say(app, line, "", "wake"), Math.max(SystemClock.uptimeMillis(), sayAt));
+        }).start();
     }
 
     private static String openLabel = "";
@@ -445,6 +448,11 @@ final class DenVoice {
         if (!asked && !on(app)) return;
         if (!asked && nightNow(app) && "silent".equals(prefs(app).getString(NIGHT_MODE, "quiet"))) return;
         String lang = language == null || language.isEmpty() ? lang(app) : language;
+        String want = voice != null && !voice.isEmpty() ? voice : prefs(app).getString(VOICE, "");
+        if (want.startsWith("gemini:")) {   // Gemini's voice doesn't need the TV's speech engine: no waiting for it to start
+            main.post(() -> { lastLineAt = SystemClock.uptimeMillis(); lastLine = text; speakGemini(app, text, lang, want.substring(7)); });
+            return;
+        }
         main.post(() -> {
             lastLineAt = SystemClock.uptimeMillis();
             if (tts == null) {
@@ -544,28 +552,70 @@ final class DenVoice {
      * or an old Fan Hub, the TV's own voice says it instead.
      */
     private static void speakGemini(Context app, String text, String lang, String voice) {
+        // Sentence by sentence: the first is short, so it is back quickly and starts playing while the rest is made.
+        List<String> parts = chunks(text);
+        List<java.util.concurrent.Future<byte[]>> sounds = new ArrayList<>();
+        for (String part : parts) sounds.add(fetch(app, part, voice, lang));
         geminiLine.execute(() -> {
-            byte[] pcm = cached(app, text, voice, lang);
-            int rate = 24_000;
-            if (pcm == null) {
-                try {
-                    Bundle extras = new Bundle();
-                    extras.putString("voice", voice);
-                    extras.putString("lang", lang);
-                    Bundle r = app.getContentResolver().call(FANHUB_VOICE, "tts", text, extras);
-                    if (r != null && r.getByteArray("pcm") != null) {
-                        pcm = r.getByteArray("pcm");
-                        rate = r.getInt("rate", 24_000);
-                        store(app, text, voice, lang, pcm);
-                    }
-                } catch (RuntimeException ignored) { }
-            }
-            if (pcm == null) {   // the TV's own voice instead
-                main.post(() -> { if (tts != null && ready) { setOwnVoice(lang); speakPlain(app, text); } });
-                return;
-            }
-            play(app, pcm, rate);
+            int failedAt = play(app, sounds);
+            if (failedAt < 0) return;
+            String rest = String.join(" ", parts.subList(failedAt, parts.size()));   // the TV's own voice for what Gemini didn't make
+            main.post(() -> {
+                if (tts == null) { waiting.add(new String[]{rest, lang, "reply", "own"}); startEngine(app); return; }
+                if (ready) { setOwnVoice(lang); speakPlain(app, rest); }
+            });
         });
+    }
+
+    /** Starts making a line's sound now (Gemini's voice only), so saying it a moment later is quick. */
+    static void prepare(Context app, String raw) {
+        String want = prefs(app).getString(VOICE, "");
+        if (raw == null || !want.startsWith("gemini:") || !on(app)) return;
+        String text = raw.replaceAll("\\{[^}]{0,12}\\}", "").replaceAll(" +([,.!?])", "$1").replaceAll("\\s{2,}", " ").replaceAll("^[,. ]+", "").trim();
+        for (String part : chunks(text)) fetch(app, part, want.substring(7), lang(app));
+    }
+
+    /** A line in parts: the first sentence on its own (quick to make), then the rest in pieces of about 200 letters. */
+    static List<String> chunks(String text) {
+        List<String> out = new ArrayList<>();
+        String[] sentences = text.trim().split("(?<=[.!?\u0964])\\s+");
+        StringBuilder cur = new StringBuilder();
+        for (String sn : sentences) {
+            if (sn.isEmpty()) continue;
+            if (out.isEmpty() && cur.length() == 0) { out.add(sn); continue; }
+            // Each part under about 200 letters: about 13 seconds of sound, well inside what one call between apps can carry.
+            if (cur.length() > 0 && cur.length() + sn.length() > 200) { out.add(cur.toString()); cur = new StringBuilder(); }
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(sn);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
+    }
+
+    private static final java.util.concurrent.ExecutorService fetchers = java.util.concurrent.Executors.newFixedThreadPool(3);
+    private static final java.util.Map<String, java.util.concurrent.Future<byte[]>> making = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A part's sound: from the cache, from one already being made, or made now by the Fan Hub. Null inside when it can't. */
+    private static java.util.concurrent.Future<byte[]> fetch(Context app, String text, String voice, String lang) {
+        String k = voice + "|" + lang + "|" + text;
+        return making.computeIfAbsent(k, kk -> fetchers.submit(() -> {
+            try {
+                byte[] pcm = cached(app, text, voice, lang);
+                if (pcm != null) return pcm;
+                Bundle extras = new Bundle();
+                extras.putString("voice", voice);
+                extras.putString("lang", lang);
+                Bundle r = app.getContentResolver().call(FANHUB_VOICE, "tts", text, extras);
+                if (r == null || r.getByteArray("pcm") == null) return null;
+                pcm = r.getByteArray("pcm");
+                store(app, text, voice, lang, pcm);
+                return pcm;
+            } catch (RuntimeException e) {
+                return null;
+            } finally {
+                main.postDelayed(() -> making.remove(kk), 30_000);
+            }
+        }));
     }
 
     private static void setOwnVoice(String lang) {
@@ -605,34 +655,52 @@ final class DenVoice {
         } catch (java.io.IOException | RuntimeException ignored) { }
     }
 
-    /** Plays 16-bit mono PCM, a twentieth of a second at a time, glowing with its loudness. */
-    private static void play(Context app, byte[] pcm, int rate) {
-        main.post(() -> volumeUp(app));
+    /**
+     * Plays the parts (16-bit mono PCM at 24 kHz) one after another on one track, each as soon as it is ready, a
+     * twentieth of a second at a time, glowing with the loudness. Returns -1, or the part that couldn't be made.
+     */
+    private static int play(Context app, List<java.util.concurrent.Future<byte[]>> parts) {
+        int rate = 24_000, failed = -1;
         android.media.AudioTrack track = null;
         try {
-            int min = android.media.AudioTrack.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-            track = new android.media.AudioTrack.Builder()
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(Math.max(min, rate / 5)).setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
-            track.play();
-            speaking = true;
-            int chunk = rate / 20 * 2;
-            for (int off = 0; off < pcm.length; off += chunk) {
-                int n = Math.min(chunk, pcm.length - off) & ~1;
-                if (n <= 0) break;
-                double sum = 0;
-                for (int i = off; i + 1 < off + n; i += 2) { int v = (short) ((pcm[i] & 0xff) | (pcm[i + 1] << 8)); sum += (double) v * v; }
-                if (Math.sqrt(sum / (n / 2.0)) > 1200) wordAt = SystemClock.uptimeMillis();
-                track.write(pcm, off, n);
+            for (int k = 0; k < parts.size(); k++) {
+                byte[] pcm;
+                try { pcm = parts.get(k).get(25, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { pcm = null; }
+                if (pcm == null) { failed = k; break; }
+                if (track == null) { main.post(() -> volumeUp(app)); track = open(rate); track.play(); speaking = true; }
+                write(track, pcm, rate);
             }
-            SystemClock.sleep(250);   // the last of it out of the buffer
+            if (track != null) SystemClock.sleep(250);   // the last of it out of the buffer
         } catch (RuntimeException ignored) {
         } finally {
-            if (track != null) { try { track.stop(); } catch (RuntimeException ignored) { } track.release(); }
-            speaking = false;
-            main.post(() -> volumeBack(app));
+            if (track != null) {
+                try { track.stop(); } catch (RuntimeException ignored) { }
+                track.release();
+                speaking = false;
+                main.post(() -> volumeBack(app));
+            }
+        }
+        return failed;
+    }
+
+    private static android.media.AudioTrack open(int rate) {
+        int min = android.media.AudioTrack.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        return new android.media.AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(Math.max(min, rate / 5)).setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+    }
+
+    private static void write(android.media.AudioTrack track, byte[] pcm, int rate) {
+        int chunk = rate / 20 * 2;
+        for (int off = 0; off < pcm.length; off += chunk) {
+            int n = Math.min(chunk, pcm.length - off) & ~1;
+            if (n <= 0) break;
+            double sum = 0;
+            for (int i = off; i + 1 < off + n; i += 2) { int v = (short) ((pcm[i] & 0xff) | (pcm[i + 1] << 8)); sum += (double) v * v; }
+            if (Math.sqrt(sum / (n / 2.0)) > 1200) wordAt = SystemClock.uptimeMillis();
+            track.write(pcm, off, n);
         }
     }
 
