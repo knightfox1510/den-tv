@@ -36,6 +36,19 @@ jobs:
           if [ -z "$KEY" ]; then echo "::error::DEN_KEYSTORE_B64 is not set; a release needs den-tv's own signing key."; exit 1; fi
           printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/den.jks"
           echo "DEN_KEYSTORE=$RUNNER_TEMP/den.jks" >> "$GITHUB_ENV"
+      - name: Robolectric runtime
+        # The unit tests run on Robolectric's Android 14, a 150 MB download it fetches itself, once per module and at
+        # the same moment. When Maven Central drops one of those, dozens of tests fail without a real fault (the
+        # v2.0.0 release). Fetch it once here, with retries, into the local Maven folder Robolectric looks in first.
+        run: |
+          v=14-robolectric-10818077-i6
+          d="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+          mkdir -p "$d"
+          for ext in pom jar; do
+            curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o "$d/android-all-instrumented-$v.$ext" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.$ext"
+          done
+          ls -l "$d"
       - name: Test and build
         working-directory: launcher
         env:
