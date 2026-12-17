@@ -82,6 +82,22 @@ public class WatchlistTest {
         assertEquals("", Watchlist.newsFor(film, null, List.of("Netflix"), 0));
     }
 
+    @Test public void geminiSearchAnswers() throws Exception {
+        JSONObject r = WebFind.object("Here you go:\n```json\n{\"found\": true, \"title\": \"Panchayat\", \"year\": \"2020\", \"type\": \"tv\", "
+                + "\"services\": [\"Amazon Prime Video\"], \"latest\": \"S4E8\", \"latest_date\": \"2025-06-24\"}\n```");
+        JSONObject hit = WebFind.hit(r);
+        assertEquals("web", hit.getString("type"));
+        assertEquals("tv", hit.getString("kind"));
+        assertEquals(List.of("Amazon Prime Video"), WebFind.services(hit));
+        assertEquals(4, WebFind.episode("S4E8", "2025-06-24").getInt("season_number"));
+        assertNull(WebFind.episode("", ""));
+        // A show found by search: a new season is news, like TMDB's.
+        JSONObject item = new JSONObject().put("type", "web").put("kind", "tv").put("title", "Panchayat").put("ep", "S4E8").put("checked", 1)
+                .put("providers", new JSONArray().put("Amazon Prime Video"));
+        JSONObject detail = new JSONObject().put("last_episode_to_air", WebFind.episode("S5E1", "2026-12-15"));
+        assertEquals("Season 5 of Panchayat is out on Amazon Prime Video.", Watchlist.newsFor(item, detail, List.of("Amazon Prime Video"), Watchlist.date("2026-12-16")));
+    }
+
     @Test public void listKeepsWhoAddedIt() throws Exception {
         Context ctx = RuntimeEnvironment.getApplication();
         People.P riya = new People.P("p1", "Riya", false, false, true);

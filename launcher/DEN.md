@@ -265,7 +265,12 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   free speech allows only a few lines a minute; after a refusal it rests ten minutes and the TV's voice speaks
   meanwhile, at once. With Cloud, lines go sentence by sentence; with Gemini, one request per line. A long line's
   sound comes to Home through a pipe.
-- **Calm Holo background** (phone: Tweak → Motion): no comets on the floor and a much darker background.
+- **Calm Holo background** (phone: Tweak → This look, on a Jarvis look; also Tweak → Home): no comets on the floor and
+  a much darker background. The Holo Home's row has no band behind it: the tiles float over the floor.
+- **Find anything and My list without TMDB** (Fan Hub `WebFind`): with only the Gemini key, Gemini searches Google for
+  where a title streams in India (no posters), and once a day asks about everything on the list in one question. TMDB,
+  when its key is there, is tried first, at api.themoviedb.org and then api.tmdb.org (some providers, like JioFiber,
+  block themoviedb.org).
 - **Brackets fit the picked tile**: they close on Home's own highlight frame, bend round its rounded corners, and fade
   with the row when the idle command centre comes up. Home's line along the bottom steps aside while the brief or
   the idle panels show the same things.

@@ -28,6 +28,9 @@ final class DenLayer {
     private final List<Watcher> others = new java.util.ArrayList<>();   // focus effects
     private DenLooks.Look look;
     private DenHoloView holo;   // the Holo Home, for the Reactor looks
+
+    /** The Holo Home is up: its tiles float over its floor, with no band behind the row (MainActivity). */
+    boolean holo() { return holo != null; }
     private DenHoloFocus holoFocus;   // its holographic picked tile
     private final DenMoments.Player moments = this::play;
 

@@ -541,7 +541,7 @@
     (list || TOGGLES).forEach(([k, title, note]) => {
       const row = el('label', 'toggle');
       const span = el('span', null, title); span.appendChild(el('small', null, note));
-      const cb = el('input'); cb.type = 'checkbox'; cb.dataset.key = k; cb.checked = on(settings, k, !['reduced_motion', 'facts', 'stats', 'hud', 'screen_care', 'tile_time'].includes(k));
+      const cb = el('input'); cb.type = 'checkbox'; cb.dataset.key = k; cb.checked = on(settings, k, !['reduced_motion', 'facts', 'stats', 'hud', 'screen_care', 'tile_time', 'holo_calm'].includes(k));
       row.appendChild(span); row.appendChild(cb); box.appendChild(row);
     });
   }
@@ -1052,6 +1052,12 @@
     const st = (await api('/api/state')).json; Object.assign(S, st);
     $('name').value = (S.settings || {}).greeting_name || '';
     toggles($('toggles'), S.settings || {}, TOGGLES.concat(MOTION));
+    if (o.clock && (o.clock.value || o.clock.look) === 'reactor') {   // a Jarvis look: its background, right here too
+      const t = el('label', 'toggle'); const sp = el('span', null, 'Calm background'); sp.appendChild(el('small', null, 'No comets on the floor, and a much darker background'));
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = (S.settings || {}).holo_calm === '1' || (S.settings || {}).holo_calm === true;
+      cb.onchange = async () => { await api('/api/settings', { holo_calm: cb.checked }); };
+      t.appendChild(sp); t.appendChild(cb); $('ovBox').appendChild(t);
+    }
     $('idle').value = String((S.settings || {}).idle_clock || '-1');
     $('motionLevel').value = (S.settings || {}).motion || ''; $('contrast').value = (S.settings || {}).contrast || ''; $('rowPos').value = (S.settings || {}).row_pos || ''; $('appSize').value = (S.settings || {}).app_size || ''; $('openAnim').value = (S.settings || {}).open_anim || 'look'; $('backAnim').value = (S.settings || {}).back_anim || 'look';
     $('teams').value = (S.teams || []).join('\n'); $('shows').value = (S.shows || []).join('\n');
@@ -1554,7 +1560,7 @@
   async function loadList(r) {
     const j = r || (await api('/api/watchlist')).json, box = $('wlItems'); box.innerHTML = '';
     const items = j.items || [], fresh = items.filter((x) => x.line.startsWith('NEW')).length;
-    $('wlSum').textContent = !j.tmdb ? 'Needs a free TMDB key (Keys and live data)' : items.length ? items.length + ' on the list' + (fresh ? ' · ' + fresh + ' new' : '') : 'Empty';
+    $('wlSum').textContent = !j.tmdb ? 'Needs the Gemini key (or TMDB): Keys and live data' : items.length ? items.length + ' on the list' + (fresh ? ' · ' + fresh + ' new' : '') : 'Empty';
     items.forEach((x) => { const row = el('div', 'toggle'); row.style.alignItems = 'center';
       if (x.poster) { const im = el('img'); im.src = x.poster; im.alt = ''; im.style.cssText = 'width:40px;height:60px;object-fit:cover;border-radius:6px;flex:none;margin-right:10px'; row.appendChild(im); }
       const sp = el('span', null, x.title + (x.year ? ' (' + x.year + ')' : '')); sp.style.flex = '1'; sp.appendChild(el('small', null, x.line)); row.appendChild(sp);

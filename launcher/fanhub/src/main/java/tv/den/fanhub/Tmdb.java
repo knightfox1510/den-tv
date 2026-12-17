@@ -30,8 +30,20 @@ final class Tmdb {
 
     /** GET from TMDB with either kind of key: a v4 read token (a long one with dots) in a header, or a v3 key in the address. */
     static JSONObject get(String key, String path) throws IOException, JSONException {
+        try { return get(API, key, path); }
+        catch (IOException e) {
+            // Some internet providers in India block themoviedb.org: TMDB's other address for its API often still works.
+            if (String.valueOf(e.getMessage()).matches(".*HTTP 4\\d\\d.*")) throw e;
+            return get(API2, key, path);
+        }
+    }
+
+    /** TMDB's second address for the same API. */
+    static final String API2 = "https://api.tmdb.org/3/";
+
+    private static JSONObject get(String base, String key, String path) throws IOException, JSONException {
         boolean token = key.length() > 60 && key.contains(".");
-        String url = API + path + (token ? "" : (path.contains("?") ? "&" : "?") + "api_key=" + URLEncoder.encode(key, "UTF-8"));
+        String url = base + path + (token ? "" : (path.contains("?") ? "&" : "?") + "api_key=" + URLEncoder.encode(key, "UTF-8"));
         return token ? FanHub.request(url, null, "Authorization", "Bearer " + key) : FanHub.get(url);
     }
 

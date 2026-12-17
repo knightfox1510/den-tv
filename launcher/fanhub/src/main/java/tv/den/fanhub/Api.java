@@ -943,7 +943,7 @@ final class Api {
         String key = Keys.key(ctx, "tmdb");
         String msg = "";
         if (in.has("add")) {
-            if (key.isEmpty()) return fail("Add a free TMDB key first: TV → Keys and live data.");
+            if (key.isEmpty() && Store.geminiKey(ctx).isEmpty()) return fail("Add the Gemini key (or a TMDB key) first: TV → Keys and live data.");
             String r = Jarvis.listAdd(ctx, in.optString("add"), false);
             if (r.startsWith("no:")) return fail(r.substring(3));
             msg = r.startsWith("say:") ? r.substring(4) : "Added.";
@@ -957,7 +957,7 @@ final class Api {
         People.P who = People.who(ctx);
         JSONArray items = new JSONArray();
         for (JSONObject x : Watchlist.forPerson(ctx, People.key(who), now)) items.put(new JSONObject(x.toString()).put("key", Watchlist.key(x)).put("line", Watchlist.line(x, now)));
-        return new JSONObject().put("ok", true).put("items", items).put("tmdb", !key.isEmpty()).put("msg", msg).put("who", who == null ? "" : who.name);
+        return new JSONObject().put("ok", true).put("items", items).put("tmdb", !key.isEmpty() || !Store.geminiKey(ctx).isEmpty()).put("msg", msg).put("who", who == null ? "" : who.name);
     }
 
     private JSONObject phones(JSONObject in, String token) throws JSONException {

@@ -20,7 +20,7 @@ import java.util.TimeZone;
  * The household's watchlist ("add The Bear to my list"): films and shows from TMDB, each with who added it. Every few
  * hours it asks TMDB what's new: a new episode or season of a show, or a film (or show) arriving on a streaming
  * service in India. News is said once while the TV is on, goes in the brief, and comes first in "What should I
- * watch?". Kept on the TV only; needs the TMDB key.
+ * watch?". Kept on the TV only; with the TMDB key, or without it through Gemini's search (WebFind).
  */
 final class Watchlist {
     static final int MAX = 40;
@@ -48,6 +48,9 @@ final class Watchlist {
                 .put("year", hit.optString("year")).put("poster", hit.optString("poster")).put("added", System.currentTimeMillis())
                 .put("by", People.key(by)).put("byName", by == null || by.guest ? "" : by.name)
                 .put("providers", new JSONArray(providers == null ? new ArrayList<String>() : providers)).put("ep", "").put("news", "").put("newsAt", 0).put("checked", 0);
+        if ("web".equals(hit.optString("type"))) {   // found with Gemini's search: where things stand now is known already
+            x.put("kind", hit.optString("kind", "movie")).put("ep", hit.optString("latest")).put("checked", System.currentTimeMillis());
+        }
         JSONArray out = new JSONArray().put(x);
         for (int i = 0; i < a.length() && out.length() < MAX; i++) out.put(a.get(i));
         save(ctx, out);
@@ -97,7 +100,7 @@ final class Watchlist {
         JSONArray b = item.optJSONArray("providers");
         for (int i = 0; b != null && i < b.length(); i++) before.add(b.optString(i));
         String on = providers.isEmpty() ? "" : " on " + providers.get(0);
-        if ("tv".equals(item.optString("type")) && detail != null) {
+        if (("tv".equals(item.optString("type")) || "tv".equals(item.optString("kind"))) && detail != null) {
             JSONObject last = detail.optJSONObject("last_episode_to_air");
             if (last != null && !first) {
                 String ep = ep(last);
@@ -134,12 +137,14 @@ final class Watchlist {
         List<String> news = new ArrayList<>();
         String key = Keys.key(ctx, "tmdb");
         SharedPreferences p = prefs(ctx);
-        if (key.isEmpty() || !force && now - p.getLong("ran", 0) < RUN_EVERY) return news;
+        if (!force && now - p.getLong("ran", 0) < RUN_EVERY) return news;
         p.edit().putLong("ran", now).apply();
         JSONArray a = all(ctx);
+        checkWeb(ctx, now, force, news);
+        if (key.isEmpty()) return news;
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.optJSONObject(i);
-            if (x == null || !force && now - x.optLong("checked", 0) < ITEM_EVERY) continue;
+            if (x == null || "web".equals(x.optString("type")) || !force && now - x.optLong("checked", 0) < ITEM_EVERY) continue;
             try {
                 JSONObject detail = "tv".equals(x.optString("type")) ? Tmdb.get(key, "tv/" + x.optLong("id") + "?language=en-IN") : null;
                 List<String> providers = Tmdb.providers(key, x.optString("type"), x.optLong("id"), "IN");
@@ -158,6 +163,36 @@ final class Watchlist {
             } catch (IOException | JSONException | RuntimeException ignored) { }
         }
         return news;
+    }
+
+    /** Titles found with Gemini's search: once a day, all of them in one question (it allows few a day). */
+    private static void checkWeb(Context ctx, long now, boolean force, List<String> news) {
+        String key = Store.geminiKey(ctx);
+        SharedPreferences p = prefs(ctx);
+        if (key.isEmpty() || !force && now - p.getLong("web_ran", 0) < 20 * 3600_000L) return;
+        List<JSONObject> web = new ArrayList<>();
+        JSONArray a = all(ctx);
+        for (int i = 0; i < a.length() && web.size() < 15; i++) if (a.optJSONObject(i) != null && "web".equals(a.optJSONObject(i).optString("type"))) web.add(a.optJSONObject(i));
+        if (web.isEmpty()) return;
+        p.edit().putLong("web_ran", now).apply();
+        try {
+            JSONObject answers = WebFind.news(key, Store.geminiModel(ctx), web);
+            synchronized (Watchlist.class) {
+                JSONArray fresh = all(ctx);
+                for (int i = 0; i < fresh.length(); i++) {
+                    JSONObject y = fresh.getJSONObject(i);
+                    JSONObject ans = "web".equals(y.optString("type")) ? answers.optJSONObject(Tmdb.simple(y.optString("title"))) : null;
+                    if (ans == null) continue;
+                    JSONObject ep = WebFind.episode(ans.optString("latest"), ans.optString("latest_date"));
+                    JSONObject detail = ep == null ? null : new JSONObject().put("last_episode_to_air", ep);
+                    String n = newsFor(y, detail, WebFind.services(ans), now);
+                    if (ep != null) y.put("ep", ans.optString("latest"));
+                    y.put("providers", ans.optJSONArray("services") == null ? new JSONArray() : ans.optJSONArray("services")).put("checked", now);
+                    if (!n.isEmpty()) { y.put("news", n).put("newsAt", now).put("said", false); news.add(n); }
+                }
+                save(ctx, fresh);
+            }
+        } catch (IOException | JSONException | RuntimeException ignored) { }
     }
 
     /** Says what's new, once, while the TV is on (the rest waits for the brief). */

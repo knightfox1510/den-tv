@@ -24,7 +24,7 @@ final class Keys {
             {"football", "football-data.org", "Football scores during play, goal moments, and league tables in the Fan Hub.", "https://www.football-data.org/client/register"},
             {"cricket", "CricketData.org", "Cricket scores during play, and moments for sixes and fifties.", "https://cricketdata.org/"},
             {"tts", "Google Cloud Text-to-Speech", "Jarvis's voice without Gemini's limit: the same voices (Charon, Orus, Kore…), quicker, with a monthly free allowance. A Google Cloud key with the Text-to-Speech API switched on.", "https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"},
-            {"tmdb", "TMDB", "Find anything: ask Jarvis where a film or show streams, and open it in that app. Free: make an account, then Settings → API.", "https://www.themoviedb.org/settings/api"}};
+            {"tmdb", "TMDB", "Optional: posters and exact streaming lists for Find anything and My list (without it, Gemini searches Google instead). Free: make an account, then Settings → API. If the site won't open (some providers, like JioFiber, block it), set the phone's Private DNS to dns.google, or use mobile data.", "https://www.themoviedb.org/settings/api"}};
     private static final long RECHECK = 24 * 3_600_000L;
 
     private Keys() {}

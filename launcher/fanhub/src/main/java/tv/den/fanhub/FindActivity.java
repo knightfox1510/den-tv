@@ -110,7 +110,7 @@ public final class FindActivity extends Activity {
             try {
                 if (!add.isEmpty()) {
                     JSONObject hit = new JSONObject(add);
-                    String r = Watchlist.add(this, hit, People.current(this), null) ? "Added " + hit.optString("title") + " to the list. I'll keep an eye on it."
+                    String r = Watchlist.add(this, hit, People.current(this), "web".equals(hit.optString("type")) ? WebFind.services(hit) : null) ? "Added " + hit.optString("title") + " to the list. I'll keep an eye on it."
                             : hit.optString("title") + " is already on the list.";
                     Jarvis.say(this, r, "");
                     runOnUiThread(() -> Toast.makeText(this, r, Toast.LENGTH_LONG).show());

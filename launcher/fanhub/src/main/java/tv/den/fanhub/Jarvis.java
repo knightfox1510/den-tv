@@ -791,20 +791,22 @@ final class Jarvis {
 
     /** Where a film or show streams (TMDB), as a panel on the TV with a button per service on this TV. */
     static String find(Context ctx, String q, boolean hindi) throws JSONException {
-        String key = Keys.key(ctx, "tmdb");
-        if (key.isEmpty()) {
-            Voice.search(ctx, q, "tv");
-            return "say:" + (hindi ? "TV पर खोज रहा हूँ।" : "I've searched the TV for it. For where it streams, add a free TMDB key on the phone: TV, then Keys.");
-        }
         JSONObject hit;
         java.util.List<String> services;
+        String[] by = new String[1];
         try {
-            hit = Tmdb.search(key, q);
-            if (hit == null) return "no:" + (hindi ? q + " नहीं मिला।" : "I couldn't find " + q + ".");
-            services = Tmdb.providers(key, hit.getString("type"), hit.getLong("id"), "IN");
+            Object[] r = lookUp(ctx, q, by);
+            if (r == null) {
+                Voice.search(ctx, q, "tv");
+                return "say:" + (hindi ? "TV पर खोज रहा हूँ।" : "I've searched the TV for it. For where it streams, add a Gemini key (or a TMDB key) on the phone: TV, then Keys.");
+            }
+            hit = (JSONObject) r[0];
+            @SuppressWarnings("unchecked") java.util.List<String> sv = (java.util.List<String>) r[1];
+            services = sv;
         } catch (IOException e) {
-            return "no:" + (hindi ? "TMDB से जवाब नहीं मिला।" : "TMDB didn't answer: " + e.getMessage());
+            return "no:" + (hindi ? "जवाब नहीं मिला।" : "I couldn't look it up: " + e.getMessage());
         }
+        if (hit.optString("title").isEmpty()) return "no:" + (hindi ? q + " नहीं मिला।" : "I couldn't find " + q + ".");
         String title = hit.optString("title");
         Memory.found(ctx, hit);   // for "add this to my list"
         JSONArray actions = new JSONArray();
@@ -818,7 +820,7 @@ final class Jarvis {
         else actions.put(new JSONObject().put("label", "Search the TV").put("q", title));
         String line = (services.isEmpty() ? "Not streaming in India right now, as far as TMDB knows. " : "Streams on " + String.join(", ", services) + ". ")
                 + hit.optString("overview");
-        JSONObject panel = new JSONObject().put("heading", "FIND · WHERE IT STREAMS").put("note", "Where it streams: TMDB (themoviedb.org).")
+        JSONObject panel = new JSONObject().put("heading", "FIND · WHERE IT STREAMS").put("note", "tmdb".equals(by[0]) ? "Where it streams: TMDB (themoviedb.org)." : "Where it streams: Gemini, from a Google search. Check the app to be sure.")
                 .put("items", new JSONArray().put(new JSONObject().put("title", title + (hit.optString("year").isEmpty() ? "" : " (" + hit.optString("year") + ")"))
                         .put("line", line).put("poster", hit.optString("poster")).put("actions", actions)));
         Timers.open(ctx, new Intent(ctx, FindActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(FindActivity.EXTRA_JSON, panel.toString()));
@@ -826,28 +828,54 @@ final class Jarvis {
         return "say:" + title + " is on " + String.join(" and ", here) + ".";
     }
 
+    /**
+     * A title and where it streams in India: TMDB when there's a key and it answers (twice: its second address too),
+     * else Gemini with a Google search. {hit, services}, or null with neither key. by[0]: "tmdb" or "web".
+     */
+    static Object[] lookUp(Context ctx, String q, String[] by) throws IOException, JSONException {
+        String tmdb = Keys.key(ctx, "tmdb"), gem = Store.geminiKey(ctx);
+        IOException failed = null;
+        if (!tmdb.isEmpty()) {
+            try {
+                JSONObject hit = Tmdb.search(tmdb, q);
+                by[0] = "tmdb";
+                if (hit == null) return new Object[]{new JSONObject(), new ArrayList<String>()};
+                return new Object[]{hit, Tmdb.providers(tmdb, hit.getString("type"), hit.getLong("id"), "IN")};
+            } catch (IOException e) { failed = e; }
+        }
+        if (gem.isEmpty()) { if (failed != null) throw failed; return null; }
+        JSONObject hit = WebFind.find(gem, Store.geminiModel(ctx), q);
+        by[0] = "web";
+        if (hit == null) return new Object[]{new JSONObject(), new ArrayList<String>()};
+        return new Object[]{hit, WebFind.services(hit)};
+    }
+
     /** Adds a title (or "this": the last one found) to the list, for whoever is asking. */
     static String listAdd(Context ctx, String q, boolean hindi) throws JSONException {
-        String key = Keys.key(ctx, "tmdb");
-        if (key.isEmpty()) return "no:" + (hindi ? "लिस्ट के लिए पहले TMDB key जोड़िए (फ़ोन: TV → Keys)।" : "The list needs a free TMDB key first: on the phone, TV, then Keys.");
+        if (Keys.key(ctx, "tmdb").isEmpty() && Store.geminiKey(ctx).isEmpty())
+            return "no:" + (hindi ? "लिस्ट के लिए पहले Gemini key जोड़िए (फ़ोन: TV → Keys)।" : "The list needs the Gemini key (or a TMDB key) first: on the phone, TV, then Keys.");
         String w = q == null ? "" : q.trim();
         JSONObject hit = w.matches("(?i)this|it|that") ? Memory.lastFound(ctx) : null;
         List<String> services = null;
-        try {
-            if (hit == null) {
-                if (w.matches("(?i)this|it|that")) return "no:" + (hindi ? "कौन सा? नाम बताइए।" : "Which one? Say its name, or find it first.");
-                hit = Tmdb.search(key, w);
+        if (hit != null && "web".equals(hit.optString("type"))) services = WebFind.services(hit);
+        if (hit != null && "tmdb".equals(hit.optString("by", "tmdb")) && !"web".equals(hit.optString("type")) && !Keys.key(ctx, "tmdb").isEmpty()) {
+            try { services = Tmdb.providers(Keys.key(ctx, "tmdb"), hit.getString("type"), hit.getLong("id"), "IN"); } catch (IOException e) { services = null; }
+        }
+        if (hit == null) {
+            if (w.matches("(?i)this|it|that")) return "no:" + (hindi ? "कौन सा? नाम बताइए।" : "Which one? Say its name, or find it first.");
+            try {
+                Object[] r = lookUp(ctx, w, new String[1]);
+                if (r != null) { hit = (JSONObject) r[0]; @SuppressWarnings("unchecked") List<String> sv = (List<String>) r[1]; services = sv; }
+            } catch (IOException e) {
+                return "no:" + (hindi ? "जवाब नहीं मिला।" : "I couldn't look it up: " + e.getMessage());
             }
-            if (hit == null) return "no:" + (hindi ? w + " नहीं मिला।" : "I couldn't find " + w + ".");
-            services = Tmdb.providers(key, hit.getString("type"), hit.getLong("id"), "IN");
-        } catch (IOException e) {
-            if (hit == null) return "no:" + (hindi ? "TMDB से जवाब नहीं मिला।" : "TMDB didn't answer: " + e.getMessage());
+            if (hit == null || hit.optString("title").isEmpty()) return "no:" + (hindi ? w + " नहीं मिला।" : "I couldn't find " + w + ".");
         }
         People.P who = People.who(ctx);
         String title = hit.optString("title");
         if (!Watchlist.add(ctx, hit, who, services)) return "say:" + (hindi ? title + " पहले से लिस्ट में है।" : title + " is already on the list.");
         String whose = who == null || who.guest || People.all(ctx).size() < 2 ? "your" : who.name + "'s";
-        String then = "tv".equals(hit.optString("type")) ? "I'll tell you when there's a new episode." : services == null || services.isEmpty()
+        String then = "tv".equals(hit.optString("type")) || "tv".equals(hit.optString("kind")) ? "I'll tell you when there's a new episode." : services == null || services.isEmpty()
                 ? "I'll tell you when it comes to a streaming service." : "It's on " + services.get(0) + " now.";
         return "say:" + (hindi ? title + " लिस्ट में जोड़ दिया।" : "Added " + title + " to " + whose + " list. " + then);
     }
@@ -936,7 +964,7 @@ final class Jarvis {
                     ResolveInfo app = findApp(ctx, x.optString("app"));
                     JSONArray acts = new JSONArray();
                     if (app != null) acts.put(new JSONObject().put("label", "Open in " + label(ctx, app.activityInfo.packageName)).put("pkg", app.activityInfo.packageName).put("q", x.optString("title")));
-                    if (!Keys.key(ctx, "tmdb").isEmpty()) acts.put(new JSONObject().put("label", "Where it streams").put("find", x.optString("title")));
+                    acts.put(new JSONObject().put("label", "Where it streams").put("find", x.optString("title")));
                     items.put(new JSONObject().put("title", cut(x.optString("title"), 80)).put("line", cut(x.optString("why"), 120) + (app == null ? "" : " · " + label(ctx, app.activityInfo.packageName))).put("actions", acts));
                 }
                 if (first.isEmpty()) first = cut(r.optString("say"), 200);
