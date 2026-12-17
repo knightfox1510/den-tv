@@ -296,6 +296,7 @@ final class DenLayer {
         if (!wakePending) {   // back from an app: the back animation, and the voice may say something
             DenLaunch.back(activity, content.findFocus());
             DenVoice.cameBack(activity);
+            DenQuiet.cameHome(activity, DenVoice.lastOpened());   // an app still playing behind Home: stop it
             return;
         }
         wakePending = false;

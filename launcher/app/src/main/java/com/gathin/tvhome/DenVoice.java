@@ -195,7 +195,16 @@ final class DenVoice {
     }
 
     /** An app was opened from Home. */
+    private static volatile String openPkg = "";
+
+    /** The app opened from Home last ("" before any). */
+    static String lastOpened() { return openPkg; }
+
+    /** Jarvis is speaking now (Home's own sound, not an app's). */
+    static boolean speakingNow() { return speaking; }
+
     static void opened(Context ctx, String pkg, String label) {
+        openPkg = pkg == null ? "" : pkg;
         openLabel = label == null ? "" : label;
         openAt = SystemClock.elapsedRealtime();
         if (!on(ctx) || !chatty(chat(ctx), "open", 0, random.nextFloat(), SystemClock.uptimeMillis() - lastLineAt)) return;

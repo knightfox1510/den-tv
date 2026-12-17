@@ -26,4 +26,14 @@ public class DenVoiceChunksTest {
         assertEquals(List.of("Volume 10."), DenVoice.chunks("Volume 10."));
         assertEquals(List.of("नमस्ते।", "आज मौसम साफ़ है।"), DenVoice.chunks("नमस्ते। आज मौसम साफ़ है।"));
     }
+
+    /** Back on Home: a video app is stopped, music apps keep playing. */
+    @Test public void musicKeepsPlaying() {
+        assertTrue(DenQuiet.musicApp("com.spotify.tv.android"));
+        assertTrue(DenQuiet.musicApp("com.google.android.youtube.tvmusic"));
+        assertTrue(DenQuiet.musicApp("com.jio.media.jiobeats"   .replace("jiobeats", "saavn")));
+        assertTrue(!DenQuiet.musicApp("com.amazon.amazonvideo.livingroom"));
+        assertTrue(!DenQuiet.musicApp("com.google.android.youtube.tv"));
+        assertTrue(!DenQuiet.musicApp(null));
+    }
 }

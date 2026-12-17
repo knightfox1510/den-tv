@@ -265,6 +265,9 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   free speech allows only a few lines a minute; after a refusal it rests ten minutes and the TV's voice speaks
   meanwhile, at once. With Cloud, lines go sentence by sentence; with Gemini, one request per line. A long line's
   sound comes to Home through a pipe.
+- **Stop playback on Home** (`DenQuiet`; phone: Tweak → Home, on by default): back on Home from an app that's still
+  playing (the Home button, not Back), Home takes the sound, which tells a well-made app to stop, and presses pause
+  for one that doesn't. Music apps (Spotify, YouTube Music, JioSaavn and the like) keep playing.
 - **Calm Holo background** (phone: Tweak → This look, on a Jarvis look; also Tweak → Home): no comets on the floor and
   a much darker background. The Holo Home's row has no band behind it: the tiles float over the floor.
 - **Find anything and My list without TMDB** (Fan Hub `WebFind`): with only the Gemini key, Gemini searches Google for
