@@ -11,8 +11,8 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        versionCode 37
-        versionName 'den-1.8.1 (cleanyourtv 3.1)'
+        versionCode 38
+        versionName 'den-1.8.2 (cleanyourtv 3.1)'
     }
 
     // den-tv: CI signs with one fixed key (the DEN_KEYSTORE_B64 secret), so every build installs over the last.
@@ -54,6 +54,7 @@ android {
             systemProperty 'den.screens', project.findProperty('den.screens') ?: ''
             systemProperty 'den.only', project.findProperty('den.only') ?: ''
             systemProperty 'den.row', project.findProperty('den.row') ?: ''
+            systemProperty 'den.anim', project.findProperty('den.anim') ?: ''
             // Robolectric fetches its Android runtime itself; -Probolectric.repo=<maven mirror> points it elsewhere.
             if (project.hasProperty('robolectric.repo')) systemProperty 'robolectric.dependency.repo.url', project.property('robolectric.repo')
         }

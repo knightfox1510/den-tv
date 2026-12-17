@@ -20,7 +20,6 @@ final class DenHoloFocus extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF tile = new RectF();
     private long at = -1;
-    private final int[] where = new int[2], mine = new int[2];
 
     DenHoloFocus(Context ctx, int accent, boolean moving) {
         super(ctx);
@@ -28,6 +27,7 @@ final class DenHoloFocus extends View {
         this.moving = moving;
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        current = new java.lang.ref.WeakReference<>(this);
     }
 
     /** A tile was picked: tilt it in, and lock the brackets on. */
@@ -53,21 +53,71 @@ final class DenHoloFocus extends View {
      * brackets first lock on, so this is measured again every frame while anything moves).
      */
     private void measure(View v) {
-        v.getLocationOnScreen(where);   // the scaled tile's top-left corner
-        getLocationOnScreen(mine);
-        float w = v.getWidth() * v.getScaleX(), h = v.getHeight() * v.getScaleY();
-        float l = where[0] - mine[0], t = where[1] - mine[1];
-        tile.set(l, t, l + w, t + h);
+        // Home's own highlight (the glow frame on the picked tile) is where the eye goes: the brackets close on it.
+        View g = glass;
+        if (g != null && g.getVisibility() == VISIBLE && g.getWidth() > 0 && g.isAttachedToWindow()) {
+            onScreen(g, tile);
+            float inset = 6 * getResources().getDisplayMetrics().density * g.getScaleX();   // the glow's own margin (GlassView)
+            tile.inset(inset, inset);
+            return;
+        }
+        onScreen(v, tile);
     }
+
+    private final RectF me = new RectF();
+
+    /** A view's rectangle as drawn, in this overlay's coordinates: every scale, lift and move on the way up counted. */
+    private void onScreen(View v, RectF out) {
+        out.set(0, 0, v.getWidth(), v.getHeight());
+        toRoot(v, out);
+        me.set(0, 0, 0, 0);
+        toRoot(this, me);
+        out.offset(-me.left, -me.top);
+    }
+
+    private static void toRoot(View v, RectF r) {
+        for (View x = v; x != null; ) {
+            if (!x.getMatrix().isIdentity()) x.getMatrix().mapRect(r);
+            r.offset(x.getLeft(), x.getTop());
+            if (!(x.getParent() instanceof View)) break;
+            View parent = (View) x.getParent();
+            r.offset(-parent.getScrollX(), -parent.getScrollY());
+            x = parent;
+        }
+    }
+
+    private final android.graphics.Path bend = new android.graphics.Path();
+    private final RectF arc = new RectF();
+
+    /**
+     * One bracket at a corner (x, y) of the box: an arm down (or up) the side, a quarter circle of radius rad round the
+     * corner, and an arm along the top (or bottom). sx, sy: which way is inwards (+1 right or down, -1 left or up).
+     */
+    private void corner(Canvas c, float x, float y, float arm, float rad, int sx, int sy) {
+        bend.reset();
+        bend.moveTo(x, y + sy * arm);
+        bend.lineTo(x, y + sy * rad);
+        float cx = x + sx * rad, cy = y + sy * rad;
+        arc.set(cx - rad, cy - rad, cx + rad, cy + rad);
+        bend.arcTo(arc, sx > 0 ? 180 : 0, sx * sy > 0 ? 90 : -90, false);
+        bend.lineTo(x + sx * arm, y);
+        c.drawPath(bend, p);
+    }
+
+    /** Home's highlight frame (R.id.glass), when it has one. */
+    View glass;
+
+    /** The one on Home now, so the Holo Home can fade it with the row. */
+    static java.lang.ref.WeakReference<DenHoloFocus> current = new java.lang.ref.WeakReference<>(null);
 
     @Override protected void onDraw(Canvas c) {
         if (at < 0) return;
         View v = last;
         boolean growing = false;
         if (v != null && v.isAttachedToWindow() && v.getWidth() > 0) {
-            float before = tile.width();
+            float bw = tile.width(), bl = tile.left, bt = tile.top;
             measure(v);
-            growing = Math.abs(tile.width() - before) > 0.5f;
+            growing = Math.abs(tile.width() - bw) > 0.5f || Math.abs(tile.left - bl) > 0.5f || Math.abs(tile.top - bt) > 0.5f;   // zooming or gliding
             if (!v.isFocused() && !v.hasFocus()) return;   // the row moved on to something that isn't a tile
         }
         float el = moving ? SystemClock.uptimeMillis() - at : 10_000;
@@ -79,10 +129,14 @@ final class DenHoloFocus extends View {
         p.setStrokeWidth(4);
         p.setColor(DenReactor.a(accent, 0.5f + 0.5f * lock));
         p.setShadowLayer(10, 0, 0, DenReactor.a(accent, 0.8f));
-        c.drawLine(l, t, l + arm, t, p); c.drawLine(l, t, l, t + arm, p);
-        c.drawLine(r, t, r - arm, t, p); c.drawLine(r, t, r, t + arm, p);
-        c.drawLine(l, b, l + arm, b, p); c.drawLine(l, b, l, b - arm, p);
-        c.drawLine(r, b, r - arm, b, p); c.drawLine(r, b, r, b - arm, p);
+        // Rounded like the tiles: each bracket bends round its corner instead of meeting it square.
+        float tileRad = glass instanceof GlassView ? ((GlassView) glass).radius() : 16 * getResources().getDisplayMetrics().density;
+        float rad = Math.min(arm * 0.8f, tileRad + pad);   // the tile's own corner, plus the gap to the bracket
+        p.setStrokeCap(Paint.Cap.ROUND);
+        corner(c, l, t, arm, rad, 1, 1);
+        corner(c, r, t, arm, rad, -1, 1);
+        corner(c, r, b, arm, rad, -1, -1);
+        corner(c, l, b, arm, rad, 1, -1);
         p.clearShadowLayer();
         // A glint sweeping across once, just after the lock.
         float g = (el - 200) / 650f;

@@ -23,6 +23,7 @@ final class Keys {
             {"gemini", "Gemini", "Describe a look: Gemini designs new looks and can paint their wallpapers.", "https://aistudio.google.com/app/apikey"},
             {"football", "football-data.org", "Football scores during play, goal moments, and league tables in the Fan Hub.", "https://www.football-data.org/client/register"},
             {"cricket", "CricketData.org", "Cricket scores during play, and moments for sixes and fifties.", "https://cricketdata.org/"},
+            {"tts", "Google Cloud Text-to-Speech", "Jarvis's voice without Gemini's limit: the same voices (Charon, Orus, Kore…), quicker, with a monthly free allowance. A Google Cloud key with the Text-to-Speech API switched on.", "https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"},
             {"tmdb", "TMDB", "Find anything: ask Jarvis where a film or show streams, and open it in that app. Free: make an account, then Settings → API.", "https://www.themoviedb.org/settings/api"}};
     private static final long RECHECK = 24 * 3_600_000L;
 
@@ -124,6 +125,14 @@ final class Keys {
                     record(ctx, id, false, explain(id, String.valueOf(e.getMessage())));
                 }
                 break;
+            case "tts":
+                try {
+                    CloudVoice.check(key);
+                    record(ctx, id, true, "Working: Jarvis speaks with Google Cloud's voices now.");
+                } catch (IOException | JSONException e) {
+                    record(ctx, id, false, explain(id, String.valueOf(e.getMessage())));
+                }
+                break;
             case "tmdb":
                 try {
                     Tmdb.get(key, "configuration");
@@ -139,7 +148,10 @@ final class Keys {
     /** A service's error in words a person can act on. */
     static String explain(String id, String error) {
         String e = error.toLowerCase(java.util.Locale.ROOT);
-        String name = id.equals("football") ? "football-data.org" : id.equals("cricket") ? "CricketData.org" : id.equals("tmdb") ? "TMDB" : "Gemini";
+        String name = id.equals("football") ? "football-data.org" : id.equals("cricket") ? "CricketData.org" : id.equals("tmdb") ? "TMDB"
+                : id.equals("tts") ? "Google Cloud Text-to-Speech" : "Gemini";
+        if (id.equals("tts") && (e.contains("has not been used") || e.contains("disabled") || e.contains("billing")))
+            return "The key is fine, but switch on the Text-to-Speech API (and billing) for its project in console.cloud.google.com. " + error;
         if (e.contains("http 400") || e.contains("http 401") || e.contains("http 403") || e.contains("invalid") || e.contains("api key"))
             return name + " refused this key. Copy it again from your account there, or make a new one.";
         if (e.contains("http 429") || e.contains("limit") || e.contains("blocked for"))

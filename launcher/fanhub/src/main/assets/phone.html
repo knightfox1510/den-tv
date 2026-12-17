@@ -525,6 +525,7 @@
     ['animations', 'Animations', 'Tiles grow and glide as you move'],
     ['wake', 'Wake animation', 'Home fades up when the TV switches on'],
     ['reduced_motion', 'Motion off', 'No wake, no movement: still watchers and no app animations'],
+    ['holo_calm', 'Calm Holo background', 'Jarvis looks: no comets on the floor, and a much darker background'],
     ['screen_care', 'Screen care', 'Moves Home\'s clock and panels a few pixels every few minutes, against burn-in'],
   ];
   const WIDGETS = [
@@ -1280,7 +1281,7 @@
     if (r.starting && (tries || 0) < 5) { box.innerHTML = '<p class="hint">Starting the TV\'s voice…</p>'; setTimeout(() => vaVoices((tries || 0) + 1), 1500); return; }
     box.innerHTML = '';
     const gem = r.gemini || [], own = r.voices || [];
-    if (gem.length) box.appendChild(el('p', 'hint', 'Gemini voices: natural, male and female, in an Indian English accent (or Hindi). They use your Gemini key and the internet; without them the TV\'s own voice speaks. The first time a line is said takes a second; after that it\'s instant.'));
+    if (gem.length) box.appendChild(el('p', 'hint', 'Gemini voices: natural, male and female, in an Indian English accent (or Hindi). Gemini\'s free voice allows only a few lines a minute and a few dozen a day; past that, the TV\'s own voice speaks for a while. For no limit and quicker answers, add a Google Cloud Text-to-Speech key (TV → Keys): the same voices, with a monthly free allowance. A line said before is instant either way.'));
     else box.appendChild(el('p', 'hint', 'Add a Gemini key (TV → Keys and live data) for natural male and female Gemini voices.'));
     const list = gem.concat(own);
     if (!own.length) box.appendChild(el('p', 'hint', 'The TV itself has no voice for this language yet. More voices opens its speech settings.'));

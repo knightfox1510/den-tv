@@ -552,14 +552,21 @@ final class DenVoice {
      * or an old Fan Hub, the TV's own voice says it instead.
      */
     private static void speakGemini(Context app, String text, String lang, String voice) {
-        // Sentence by sentence: the first is short, so it is back quickly and starts playing while the rest is made.
-        List<String> parts = chunks(text);
-        List<java.util.concurrent.Future<byte[]>> sounds = new ArrayList<>();
-        for (String part : parts) sounds.add(fetch(app, part, voice, lang));
         geminiLine.execute(() -> {
-            int failedAt = play(app, sounds);
+            // Google Cloud's voices: sentence by sentence, the first back quickly and playing while the rest is made.
+            // Gemini's: the whole line in one go (it allows only a few a minute). Gemini resting after its limit, or
+            // no key: the TV's own voice, at once.
+            String engine = engine(app);
+            List<String> parts = "cloud".equals(engine) ? chunks(text) : List.of(text);
+            List<java.util.concurrent.Future<byte[]>> sounds = new ArrayList<>();
+            boolean cachedAll = true;
+            for (String part : parts) cachedAll &= cacheFile(app, part, voice, lang).isFile();
+            if (!cachedAll && !"cloud".equals(engine) && !"gemini".equals(engine)) parts = List.of(text);
+            else for (String part : parts) sounds.add(fetch(app, part, voice, lang));
+            int failedAt = sounds.isEmpty() ? 0 : play(app, sounds);
+            List<String> said = parts;
             if (failedAt < 0) return;
-            String rest = String.join(" ", parts.subList(failedAt, parts.size()));   // the TV's own voice for what Gemini didn't make
+            String rest = String.join(" ", said.subList(failedAt, said.size()));   // the TV's own voice for what wasn't made
             main.post(() -> {
                 if (tts == null) { waiting.add(new String[]{rest, lang, "reply", "own"}); startEngine(app); return; }
                 if (ready) { setOwnVoice(lang); speakPlain(app, rest); }
@@ -572,7 +579,26 @@ final class DenVoice {
         String want = prefs(app).getString(VOICE, "");
         if (raw == null || !want.startsWith("gemini:") || !on(app)) return;
         String text = raw.replaceAll("\\{[^}]{0,12}\\}", "").replaceAll(" +([,.!?])", "$1").replaceAll("\\s{2,}", " ").replaceAll("^[,. ]+", "").trim();
-        for (String part : chunks(text)) fetch(app, part, want.substring(7), lang(app));
+        String engine = engine(app);
+        if ("cloud".equals(engine)) for (String part : chunks(text)) fetch(app, part, want.substring(7), lang(app));
+        else if ("gemini".equals(engine)) fetch(app, text, want.substring(7), lang(app));
+    }
+
+    private static volatile String engine = "";
+    private static volatile long engineAt;
+
+    /** Which voice the Fan Hub will use: "cloud", "gemini", "resting" or "none"; asked at most every 20 seconds. */
+    static String engine(Context app) {
+        long now = SystemClock.uptimeMillis();
+        if (!engine.isEmpty() && now - engineAt < 20_000) return engine;
+        String e = "gemini";   // an older Fan Hub doesn't say
+        try {
+            Bundle r = app.getContentResolver().call(FANHUB_VOICE, "engine", null, null);
+            if (r != null && r.getString("engine") != null) e = r.getString("engine");
+        } catch (RuntimeException ignored) { }
+        engine = e;
+        engineAt = now;
+        return e;
     }
 
     /** A line in parts: the first sentence on its own (quick to make), then the rest in pieces of about 200 letters. */
@@ -606,8 +632,23 @@ final class DenVoice {
                 extras.putString("voice", voice);
                 extras.putString("lang", lang);
                 Bundle r = app.getContentResolver().call(FANHUB_VOICE, "tts", text, extras);
-                if (r == null || r.getByteArray("pcm") == null) return null;
+                if (r == null) return null;
+                if ("resting".equals(r.getString("error"))) { engine = "resting"; engineAt = SystemClock.uptimeMillis(); }
                 pcm = r.getByteArray("pcm");
+                android.os.ParcelFileDescriptor pipe = r.getParcelable("pipe");
+                if (pcm == null && pipe != null) {   // a long line comes through a pipe
+                    try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe)) {
+                        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(Math.max(0, r.getInt("length", 0)));
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                        pcm = b.toByteArray();
+                    } catch (java.io.IOException e) { pcm = null; }
+                }
+                if (pcm == null || pcm.length == 0) {
+                    if (r.getString("error") != null && r.getString("error").contains("429")) { engine = "resting"; engineAt = SystemClock.uptimeMillis(); }
+                    return null;
+                }
                 store(app, text, voice, lang, pcm);
                 return pcm;
             } catch (RuntimeException e) {

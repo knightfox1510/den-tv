@@ -260,6 +260,15 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   (mornings) the markets, and Holo Home shows them for 40 seconds as glass panels in the right-hand column, in place
   of Up next and the voice card, so the app row stays as it is. The idle command centre (3 minutes with no key) hides
   the row completely while it's up.
+- **Google Cloud Text-to-Speech** (Fan Hub `CloudVoice`; phone: TV → Keys): the same voices as Gemini's (Chirp 3
+  HD: Charon, Orus, Kore…), quicker and with a monthly free allowance, used first when its key is there. Gemini's own
+  free speech allows only a few lines a minute; after a refusal it rests ten minutes and the TV's voice speaks
+  meanwhile, at once. With Cloud, lines go sentence by sentence; with Gemini, one request per line. A long line's
+  sound comes to Home through a pipe.
+- **Calm Holo background** (phone: Tweak → Motion): no comets on the floor and a much darker background.
+- **Brackets fit the picked tile**: they close on Home's own highlight frame, bend round its rounded corners, and fade
+  with the row when the idle command centre comes up. Home's line along the bottom steps aside while the brief or
+  the idle panels show the same things.
 - **Gemini's voice starts sooner**: a line is asked for in parts, the first sentence on its own, and each part plays
   as soon as it's back while the rest is made; on a wake, the sound is made while the start-up plays. The Fan Hub
   remembers which speech model works for the key. "Brief me" any time.

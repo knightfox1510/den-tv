@@ -105,6 +105,7 @@ public final class DenLooksProvider extends ContentProvider {
         c.addRow(new Object[]{DenLaunch.OPEN_KEY, p.getString(DenLaunch.OPEN_KEY, "look")});
         c.addRow(new Object[]{DenLaunch.BACK_KEY, p.getString(DenLaunch.BACK_KEY, "look")});
         c.addRow(new Object[]{"screen_care", p.getBoolean("screen_care", false) ? "1" : "0"});
+        c.addRow(new Object[]{DenHoloView.CALM, p.getBoolean(DenHoloView.CALM, false) ? "1" : "0"});
         c.addRow(new Object[]{DenSettings.TILE_CONTINUE, p.getBoolean(DenSettings.TILE_CONTINUE, true) ? "1" : "0"});
         c.addRow(new Object[]{DenSettings.TILE_TIME, p.getBoolean(DenSettings.TILE_TIME, false) ? "1" : "0"});
         return c;
@@ -140,7 +141,7 @@ public final class DenLooksProvider extends ContentProvider {
             n++;
         }
         for (String k : new String[]{DenSettings.GREETING, DenSettings.PANEL, DenSettings.WATCHER, DenSettings.SETUP_DONE,
-                DenSettings.WAKE, DenSettings.REDUCED_MOTION, "facts", "stats", "hud", "screen_care", DenSettings.TILE_CONTINUE, DenSettings.TILE_TIME}) {
+                DenSettings.WAKE, DenSettings.REDUCED_MOTION, "facts", "stats", "hud", "screen_care", DenHoloView.CALM, DenSettings.TILE_CONTINUE, DenSettings.TILE_TIME}) {
             if (!v.containsKey(k)) continue;
             e.putBoolean(k, "1".equals(v.getAsString(k)) || Boolean.TRUE.equals(v.getAsBoolean(k)));
             n++;

@@ -29,18 +29,54 @@ public final class VoiceProvider extends ContentProvider {
             try { out.putString("json", Brief.make(getContext(), System.currentTimeMillis()).toString()); } catch (Exception e) { out.putString("error", String.valueOf(e.getMessage())); }
             return out;
         }
-        if (!ours() || !"tts".equals(method) || arg == null || arg.trim().isEmpty() || arg.length() > 600) { out.putString("error", "refused"); return out; }
-        String key = Store.geminiKey(getContext());
-        String voice = extras == null ? "" : extras.getString("voice", "");
-        if (key.isEmpty()) { out.putString("error", "no key"); return out; }
-        if (!GeminiVoice.known(voice)) { out.putString("error", "unknown voice"); return out; }
-        try {
-            out.putByteArray("pcm", GeminiVoice.speak(key, arg, voice, extras.getString("lang", "")));
-            out.putInt("rate", GeminiVoice.RATE);
-        } catch (Exception e) {
-            out.putString("error", String.valueOf(e.getMessage()));
+        if (ours() && "engine".equals(method)) {   // which voice will speak: "cloud", "gemini", "resting" (Gemini's limit) or "none"
+            out.putString("engine", engine(getContext()));
+            return out;
         }
+        if (!ours() || !"tts".equals(method) || arg == null || arg.trim().isEmpty() || arg.length() > 1500) { out.putString("error", "refused"); return out; }
+        String voice = extras == null ? "" : extras.getString("voice", "");
+        String lang = extras == null ? "" : extras.getString("lang", "");
+        if (!GeminiVoice.known(voice)) { out.putString("error", "unknown voice"); return out; }
+        byte[] pcm = null;
+        String cloud = Keys.key(getContext(), "tts");
+        if (!cloud.isEmpty()) {
+            try { pcm = CloudVoice.speak(cloud, arg, voice, lang); }
+            catch (Exception e) { out.putString("error", String.valueOf(e.getMessage())); }
+        }
+        String key = Store.geminiKey(getContext());
+        if (pcm == null && !key.isEmpty() && System.currentTimeMillis() >= restingUntil) {
+            try { pcm = GeminiVoice.speak(key, arg, voice, lang); }
+            catch (Exception e) {
+                out.putString("error", String.valueOf(e.getMessage()));
+                // Over Gemini's limit (a few lines a minute, a few dozen a day): rest it a while, so Home uses the TV's
+                // own voice at once instead of waiting on a refusal every time.
+                if (String.valueOf(e.getMessage()).contains("429")) restingUntil = System.currentTimeMillis() + 10 * 60_000L;
+            }
+        }
+        if (pcm == null) { if (!out.containsKey("error")) out.putString("error", key.isEmpty() && cloud.isEmpty() ? "no key" : "resting"); return out; }
+        out.remove("error");
+        out.putInt("rate", GeminiVoice.RATE);
+        if (pcm.length < 400_000) { out.putByteArray("pcm", pcm); return out; }
+        // A long line is more than one call between apps can carry: it goes through a pipe instead.
+        try {
+            android.os.ParcelFileDescriptor[] pipe = android.os.ParcelFileDescriptor.createPipe();
+            byte[] all = pcm;
+            new Thread(() -> {
+                try (java.io.OutputStream o = new android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) { o.write(all); }
+                catch (java.io.IOException ignored) { }
+            }).start();
+            out.putParcelable("pipe", pipe[0]);
+            out.putInt("length", pcm.length);
+        } catch (java.io.IOException e) { out.putString("error", "pipe"); }
         return out;
+    }
+
+    private static volatile long restingUntil;
+
+    static String engine(android.content.Context ctx) {
+        if (!Keys.key(ctx, "tts").isEmpty()) return "cloud";
+        if (Store.geminiKey(ctx).isEmpty()) return "none";
+        return System.currentTimeMillis() < restingUntil ? "resting" : "gemini";
     }
 
     @Override public Cursor query(Uri uri, String[] p, String s, String[] a, String o) { return null; }

@@ -97,6 +97,8 @@ final class DenFactsView extends View {
         long t = SystemClock.uptimeMillis() - start;
         List<String[]> w = widgets ? DenWidgets.now(getContext()) : java.util.Collections.emptyList();
         if (facts.isEmpty() && w.isEmpty()) { postInvalidateDelayed(WIDGET_TURN_MS); return; }   // nothing to show yet
+        float covered = DenHoloView.cover;   // the Holo Home's panels are showing the same things: step aside
+        if (covered > 0.97f) { postInvalidateDelayed(400); return; }
         long turnMs = w.isEmpty() ? TURN_MS : WIDGET_TURN_MS;
         int turn = (int) (t / turnMs);
         String title, said;
@@ -109,10 +111,11 @@ final class DenFactsView extends View {
             said = x[1];
         }
         long in = t % turnMs;
-        float alpha = !motion ? 1 : Math.min(1, Math.min(in, turnMs - in) / (float) FADE_MS);
+        float alpha = (!motion ? 1 : Math.min(1, Math.min(in, turnMs - in) / (float) FADE_MS)) * (1 - covered);
         c.save();
         c.scale(s, s);
         shade.setShader(new LinearGradient(0, 990, 0, 1080, 0x00000000, 0xcc000000, Shader.TileMode.CLAMP));
+        shade.setAlpha(Math.round(255 * (1 - covered)));
         c.drawRect(0, 990, 1920, 1080, shade);
         label.setTextSize(18);
         label.setLetterSpacing(0.2f);
@@ -126,7 +129,8 @@ final class DenFactsView extends View {
         CharSequence line = TextUtils.ellipsize(said, new android.text.TextPaint(text), 1810 - x, TextUtils.TruncateAt.END);
         c.drawText(line, 0, line.length(), x, 1051, text);
         c.restore();
-        long wait = !motion ? turnMs - in : in < FADE_MS || turnMs - in < FADE_MS ? 33 : turnMs - FADE_MS - in;
+        long wait = covered > 0 ? 33 : !motion ? turnMs - in : in < FADE_MS || turnMs - in < FADE_MS ? 33 : turnMs - FADE_MS - in;
+        if (DenHoloView.cover == 0 && DenHoloView.live) wait = Math.min(wait, 400);   // notice the panels coming up
         postInvalidateDelayed(Math.max(16, wait));
     }
 }

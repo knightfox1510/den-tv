@@ -172,6 +172,7 @@ final class DenLayer {
                 int ac;
                 try { ac = android.graphics.Color.parseColor(look.accent); } catch (RuntimeException e) { ac = 0xff38d8ff; }
                 layer.holoFocus = new DenHoloFocus(activity, ac, motion && !DenSettings.calm(activity));
+                layer.holoFocus.glass = activity.findViewById(R.id.glass);
                 layer.content.addView(layer.holoFocus, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
         }

@@ -84,6 +84,7 @@ final class DenHoloView extends FrameLayout {
         super(ctx);
         this.accent = accent;
         this.moving = moving;
+        calm = DenSettings.prefs(ctx).getBoolean(CALM, false);
         setWillNotDraw(false);
         setFocusable(false);
         setClipChildren(false);
@@ -99,12 +100,22 @@ final class DenHoloView extends FrameLayout {
         for (float[] cm : comets) { cm[0] = r2.nextInt(15) - 7; cm[1] = r2.nextFloat(); cm[2] = 2600 + r2.nextFloat() * 1800; }
     }
 
+    /** The calm background (phone: Tweak → Motion): no comets on the floor, a much darker background. */
+    static final String CALM = "holo_calm";
+    private final boolean calm;
+
+    /** A Holo Home is on screen. */
+    static volatile boolean live;
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        live = true;
         read.run();
     }
 
     @Override protected void onDetachedFromWindow() {
+        live = false;
+        cover = 0;
         removeCallbacks(read);
         super.onDetachedFromWindow();
     }
@@ -117,12 +128,14 @@ final class DenHoloView extends FrameLayout {
         float glow = DenVoice.glow();
         c.save();
         c.scale(s, s);
+        if (calm) c.drawColor(0xb8000000);   // calm: the wallpaper's floor and glow mostly dimmed away
         comets(c, el);
-        // Specks rising.
+        // Specks rising (calm: fewer, fainter and still).
         p.setStyle(Paint.Style.FILL);
-        for (float[] sp : specks) {
-            float y = ((sp[1] - (moving ? el * 0.018f * sp[2] : 0)) % 1080 + 1080) % 1080;
-            p.setColor(a(Color.WHITE, 0.08f + 0.25f * sp[2]));
+        for (int i = 0; i < specks.length; i += calm ? 3 : 1) {
+            float[] sp = specks[i];
+            float y = ((sp[1] - (moving && !calm ? el * 0.018f * sp[2] : 0)) % 1080 + 1080) % 1080;
+            p.setColor(a(Color.WHITE, (calm ? 0.4f : 1f) * (0.08f + 0.25f * sp[2])));
             c.drawCircle(sp[0], y, 1.2f + sp[2] * 1.6f, p);
         }
         // The reactor: turning, quicker while it's lit.
@@ -235,6 +248,9 @@ final class DenHoloView extends FrameLayout {
 
     boolean briefForTest;
 
+    /** How far the brief's or the idle panels are up (0..1): the line along the bottom hides meanwhile, no repeats. */
+    static volatile float cover;
+
     private void idle(Canvas c, long el) {
         boolean want = moving && hasWindowFocus() && SystemClock.uptimeMillis() - lastInput > IDLE_MS;
         idleK = idleForTest ? 1 : want ? Math.min(1, idleK + 0.02f) : 0;   // up slowly, back at once
@@ -242,6 +258,9 @@ final class DenHoloView extends FrameLayout {
         float homeAlpha = 1 - idleK;
         if (homeBox != null && Math.abs(homeBox.getAlpha() - homeAlpha) > 0.01f) homeBox.setAlpha(homeAlpha);
         if (glassBand != null && Math.abs(glassBand.getAlpha() - homeAlpha) > 0.01f) glassBand.setAlpha(homeAlpha);
+        DenHoloFocus brackets = DenHoloFocus.current.get();   // the brackets go with the row
+        if (brackets != null && Math.abs(brackets.getAlpha() - homeAlpha) > 0.01f) brackets.setAlpha(homeAlpha);
+        cover = Math.max(idleK, briefK);   // Home's line along the bottom steps aside for the panels (DenFactsView)
         if (idleK <= 0) return;
         java.util.List<String[]> cards = new java.util.ArrayList<>();
         for (String[] l : DenWidgets.now(getContext())) if (cards.size() < 3) cards.add(l);
@@ -307,7 +326,7 @@ final class DenHoloView extends FrameLayout {
         p.setStrokeWidth(2);
         p.setColor(a(accent, breathe));
         c.drawLine(0, hz, 1920, hz, p);
-        if (!moving) return;
+        if (!moving || calm) return;
         for (float[] cm : comets) {
             float f = ((el / cm[2]) + cm[1]) % 1f;
             float head = f * f, tail = Math.max(0, f - 0.12f);

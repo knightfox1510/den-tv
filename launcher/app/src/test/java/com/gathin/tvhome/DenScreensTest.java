@@ -464,7 +464,8 @@ public class DenScreensTest {
         }
         DenTheme.ensure(ctx);
         DenSettings.prefs(ctx).edit().putBoolean(DenSettings.WAKE, false).putString(DenSettings.NAME, "Riya").apply();
-        ctx.getSharedPreferences(com.gathin.tvhome.Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putBoolean("animations", false).apply();
+        // -Pden.anim=1: tiles zoom when picked, as on most TVs (the Holo Home's brackets must still fit them).
+        ctx.getSharedPreferences(com.gathin.tvhome.Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putBoolean("animations", "1".equals(System.getProperty("den.anim", ""))).apply();
         String only = System.getProperty("den.only", "");
         for (String[] run : new String[][]{{"crow-genjutsu", "3"}, {"crimson-moon", "4"}, {"master-blaster", "4"}, {"camp-nou", "2"}, {"super-saiyan", "5"}, {"straw-hat", "3"},
                 {"owl-post", "4"}, {"phoenix-song", "3"}, {"chamber", "4"}, {"great-hall", "3"}, {"quidditch", "4"},
