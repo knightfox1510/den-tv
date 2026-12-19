@@ -265,6 +265,17 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   free speech allows only a few lines a minute; after a refusal it rests ten minutes and the TV's voice speaks
   meanwhile, at once. With Cloud, lines go sentence by sentence; with Gemini, one request per line. A long line's
   sound comes to Home through a pipe.
+- **Screensavers** (`DenScenes`; phone: Tweak → Home → Screensaver; used by the system screensaver and Home's idle
+  clock). Drawn in code from what the TV already has, no Gemini requests: **Glance board, with Jarvis** (the default:
+  the reactor, time and date on one side; weather, air quality as a dial, markets, up next, new episodes, your list
+  and birthdays as cards on the other, each thing once), **Jarvis standby** (the reactor breathing, a radar sweep,
+  one status line at a time), **Night sky** (tonight's moon phase, turning stars, a skyline), **Match day** (your
+  team's next match: both sides' colours, a countdown, then LIVE), **Photo frame** (Home's photos, never private
+  ones, panning and zooming, "on this day"), **Aurora** (ribbons in the look's colour) and **Word clock** (English
+  letter grid, or the time in Hindi when the voice speaks Hindi). "The look's wallpaper" keeps the old one.
+  **Change with the time of day** is off by default: glance 6–11 am, Jarvis 11 am–6 pm, aurora 6–11 pm, night sky
+  after, and match day from two hours before your team plays. Everything drifts a little; the glance board swaps
+  sides every ten minutes.
 - **Stop playback on Home** (`DenQuiet`; phone: Tweak → Home, on by default): back on Home from an app that's still
   playing (the Home button, not Back), Home takes the sound, which tells a well-made app to stop, and presses pause
   for one that doesn't. Music apps (Spotify, YouTube Music, JioSaavn and the like) keep playing.

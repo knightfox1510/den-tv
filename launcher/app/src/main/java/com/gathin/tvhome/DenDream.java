@@ -17,7 +17,7 @@ public class DenDream extends DreamService {
         setInteractive(false);   // any key wakes the TV back to where it was
         setFullscreen(true);
         setScreenBright(false);
-        DenSaverView saver = DenSaverView.make(this, !DenSettings.reducedMotion(this, false));
+        android.view.View saver = DenScenes.make(this, !DenSettings.reducedMotion(this, false));
         if (saver != null) { setContentView(saver); return; }
         setContentView(R.layout.dream_clock);
         scene = new ClockScene(getWindow().getDecorView());

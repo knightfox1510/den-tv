@@ -538,6 +538,28 @@ public class DenScreensTest {
         save(b, "holo-idle");
     }
 
+    /** Every screensaver scene, with example data (app/build/den-screens/saver-*.png). */
+    @Test public void screensavers() throws IOException {
+        Context ctx = RuntimeEnvironment.getApplication();
+        java.util.List<String[]> widgets = java.util.List.of(new String[]{"WEATHER", "Thane  27°  Clear  ·  31° / 22°"}, new String[]{"AIR QUALITY", "Thane air 174, unhealthy · PM2.5 92"},
+                new String[]{"MARKETS", "SENSEX 82,966 ▼0.68%   NIFTY 50 25,412 ▼0.71%"}, new String[]{"COMING UP", "Riya's birthday in 3 days"});
+        java.util.List<String[]> brief = java.util.List.of(new String[]{"WEATHER", "Thane  27°  Clear  ·  31° / 22°"}, new String[]{"NEW EPISODE", "New episode out now: The Bear"},
+                new String[]{"ON YOUR LIST", "Season 5 of Panchayat is out on Amazon Prime Video."});
+        long now = System.currentTimeMillis();
+        DenScenes.Turn game = new DenScenes.Turn("Barcelona v Real Sociedad · La Liga", "Kick-off", now + 4 * 3600_000L + 12 * 60_000L, now + 6 * 3600_000L, 0);
+        for (String scene : new String[]{"glance", "jarvis", "sky", "match", "aurora", "words"}) {
+            DenSettings.prefs(ctx).edit().putString(DenScenes.SCENE, scene).putBoolean(DenScenes.ROTATE, false).apply();
+            DenScenes v = new DenScenes(ctx, true);
+            v.use(widgets, brief, game);
+            v.frozenAt = 20_000;
+            layout(v, 1920, 1080);
+            Bitmap b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+            v.draw(new Canvas(b));
+            save(b, "saver-" + scene);
+        }
+        DenSettings.prefs(ctx).edit().remove(DenScenes.SCENE).apply();
+    }
+
     /** The Holo Home with the morning brief up: its items in the right-hand column, the row left alone. */
     @Test public void holoBrief() throws IOException {
         Context ctx = RuntimeEnvironment.getApplication();

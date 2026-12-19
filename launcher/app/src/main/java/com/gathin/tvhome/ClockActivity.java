@@ -24,7 +24,7 @@ public class ClockActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // den-tv: the look's own screensaver (DenSaverView) when the looks are there, else the plain clock.
-        DenSaverView saver = DenSaverView.make(this, !DenSettings.reducedMotion(this, false));
+        android.view.View saver = DenScenes.make(this, !DenSettings.reducedMotion(this, false));
         if (saver != null) setContentView(saver);
         else setContentView(R.layout.dream_clock);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN

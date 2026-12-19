@@ -242,7 +242,7 @@
       <div class="row"><button id="ovReset" class="ghost" hidden>Restore to default look</button><button id="ovSave" class="ghost">Save as my own look</button></div>
       <div id="ovMsg" class="msg" role="status"></div>
     </div></details>
-    <details class="card"><summary><span><b>Home</b><small>Name, greeting, panel, motion, idle clock</small></span></summary><div class="in">
+    <details class="card"><summary><span><b>Home</b><small>Name, greeting, panel, motion, idle clock, screensaver</small></span></summary><div class="in">
       <label for="name" style="margin-top:0">Your name</label>
       <input id="name" maxlength="24">
       <div id="toggles" style="margin-top:8px"></div>
@@ -263,6 +263,11 @@
       <label for="idle">Clock screen after Home sits idle</label>
       <select id="idle"><option value="-1">As the theme says</option><option value="0">Never</option><option value="5">5 minutes</option>
         <option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">An hour</option></select>
+      <label for="saverScene">Screensaver</label>
+      <select id="saverScene"><option value="glance">Glance board, with Jarvis</option><option value="jarvis">Jarvis standby</option><option value="sky">Night sky</option>
+        <option value="match">Match day (your team's next match)</option><option value="photos">Photo frame (Home's photos)</option><option value="aurora">Aurora</option>
+        <option value="words">Word clock</option><option value="look">The look's wallpaper (the old one)</option></select>
+      <label class="toggle"><span>Change with the time of day<small>Glance 6–11 am, Jarvis 11–6, aurora 6–11 pm, night sky after; match day from two hours before your team plays</small></span><input type="checkbox" id="saverRotate"></label>
       <button id="saveHome">Save</button>
       <div id="homeMsg" class="msg" role="status"></div>
     </div></details>
@@ -1060,6 +1065,7 @@
       t.appendChild(sp); t.appendChild(cb); $('ovBox').appendChild(t);
     }
     $('idle').value = String((S.settings || {}).idle_clock || '-1');
+    $('saverScene').value = (S.settings || {}).saver_scene || 'glance'; $('saverRotate').checked = (S.settings || {}).saver_rotate === '1';
     $('motionLevel').value = (S.settings || {}).motion || ''; $('contrast').value = (S.settings || {}).contrast || ''; $('rowPos').value = (S.settings || {}).row_pos || ''; $('appSize').value = (S.settings || {}).app_size || ''; $('openAnim').value = (S.settings || {}).open_anim || 'look'; $('backAnim').value = (S.settings || {}).back_anim || 'look';
     $('teams').value = (S.teams || []).join('\n'); $('shows').value = (S.shows || []).join('\n');
     toggles($('widgets'), S.settings || {}, WIDGETS);
@@ -1091,7 +1097,7 @@
     loadTweak();
   });
   $('saveHome').addEventListener('click', async () => {
-    const body = Object.assign({ greeting_name: $('name').value.trim(), idle_clock: +$('idle').value, motion: $('motionLevel').value, contrast: $('contrast').value, row_pos: $('rowPos').value, app_size: $('appSize').value, open_anim: $('openAnim').value, back_anim: $('backAnim').value }, readToggles($('toggles')));
+    const body = Object.assign({ greeting_name: $('name').value.trim(), idle_clock: +$('idle').value, motion: $('motionLevel').value, contrast: $('contrast').value, row_pos: $('rowPos').value, app_size: $('appSize').value, open_anim: $('openAnim').value, back_anim: $('backAnim').value, saver_scene: $('saverScene').value, saver_rotate: $('saverRotate').checked }, readToggles($('toggles')));
     const r = await api('/api/settings', body);
     say($('homeMsg'), r.json.ok ? 'Saved. Home shows it now.' : (r.json.error || 'Couldn\'t save.'), !r.json.ok);
   });

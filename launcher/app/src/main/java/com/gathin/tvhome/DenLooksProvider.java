@@ -107,6 +107,8 @@ public final class DenLooksProvider extends ContentProvider {
         c.addRow(new Object[]{"screen_care", p.getBoolean("screen_care", false) ? "1" : "0"});
         c.addRow(new Object[]{DenHoloView.CALM, p.getBoolean(DenHoloView.CALM, false) ? "1" : "0"});
         c.addRow(new Object[]{DenQuiet.KEY, p.getBoolean(DenQuiet.KEY, true) ? "1" : "0"});
+        c.addRow(new Object[]{DenScenes.SCENE, DenScenes.chosen(getContext())});
+        c.addRow(new Object[]{DenScenes.ROTATE, p.getBoolean(DenScenes.ROTATE, false) ? "1" : "0"});
         c.addRow(new Object[]{DenSettings.TILE_CONTINUE, p.getBoolean(DenSettings.TILE_CONTINUE, true) ? "1" : "0"});
         c.addRow(new Object[]{DenSettings.TILE_TIME, p.getBoolean(DenSettings.TILE_TIME, false) ? "1" : "0"});
         return c;
@@ -142,14 +144,14 @@ public final class DenLooksProvider extends ContentProvider {
             n++;
         }
         for (String k : new String[]{DenSettings.GREETING, DenSettings.PANEL, DenSettings.WATCHER, DenSettings.SETUP_DONE,
-                DenSettings.WAKE, DenSettings.REDUCED_MOTION, "facts", "stats", "hud", "screen_care", DenHoloView.CALM, DenQuiet.KEY, DenSettings.TILE_CONTINUE, DenSettings.TILE_TIME}) {
+                DenSettings.WAKE, DenSettings.REDUCED_MOTION, "facts", "stats", "hud", "screen_care", DenHoloView.CALM, DenQuiet.KEY, DenScenes.ROTATE, DenSettings.TILE_CONTINUE, DenSettings.TILE_TIME}) {
             if (!v.containsKey(k)) continue;
             e.putBoolean(k, "1".equals(v.getAsString(k)) || Boolean.TRUE.equals(v.getAsBoolean(k)));
             n++;
         }
         // Choices by name: motion (full, calm or "" for the TV's default), the opening and back animations.
         String[][] named = {{DenSettings.MOTION, "|full|calm"}, {DenContrast.KEY, "|strong|off"}, {DenSettings.ROW_POS, "|middle|high"}, {DenLaunch.OPEN_KEY, "look|random|off|" + String.join("|", DenLaunch.OPEN)},
-                {DenLaunch.BACK_KEY, "look|random|off|" + String.join("|", DenLaunch.BACK)}};
+                {DenLaunch.BACK_KEY, "look|random|off|" + String.join("|", DenLaunch.BACK)}, {DenScenes.SCENE, String.join("|", DenScenes.SCENES)}};
         for (String[] k : named) {
             if (!v.containsKey(k[0])) continue;
             String val = v.getAsString(k[0]);
