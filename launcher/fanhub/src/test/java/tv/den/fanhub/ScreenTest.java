@@ -67,4 +67,41 @@ public class ScreenTest {
         assertEquals("Stranger Things", Screen.best(items, "stranger things").text);
         assertNull(Screen.best(items, "panchayat"));
     }
+
+    @Test public void moreCommands() throws Exception {
+        assertEquals("about", first("what's this about?").getString("do"));
+        assertEquals("about", first("is this any good").getString("do"));
+        JSONObject sk = first("skip intro");
+        assertEquals("skip", sk.getString("do"));
+        assertEquals("intro", sk.getString("what"));
+        assertEquals("skip", first("skip").getString("do"));
+        assertEquals("seek", first("skip 30 seconds").getString("do"));   // still a jump
+        JSONObject sub = first("turn on english subtitles");
+        assertEquals("subs", sub.getString("do"));
+        assertEquals("english", sub.getString("lang"));
+        assertTrue(sub.getBoolean("on"));
+        assertEquals(false, first("subtitles off").getBoolean("on"));
+        JSONObject au = first("switch audio to hindi");
+        assertEquals("audio", au.getString("kind"));
+        assertEquals("hindi", au.getString("lang"));
+        assertEquals("hindi", first("hindi audio").getString("lang"));
+        assertEquals("the bear", first("continue the bear").getString("q"));
+        assertEquals("last_app", first("continue watching").getString("do"));
+        assertEquals("signin", first("help me sign in").getString("do"));
+        assertEquals("signin", first("what's the code").getString("do"));
+        JSONObject rem = first("remember this");
+        assertEquals("list_add", rem.getString("do"));
+        assertEquals("this", rem.getString("q"));
+    }
+
+    @Test public void titlesCodesAndLinks() {
+        assertEquals("Stranger Things", Screen.title("Stranger Things, Season 4, 2022"));
+        assertEquals("The Bear", Screen.title("The Bear - Season 3"));
+        assertEquals("Panchayat", Screen.title("Panchayat • New season"));
+        assertEquals("ABCD-EFGH", Screen.code(List.of("Sign in", "Go to netflix.com/tv8", "Enter this code", "ABCD-EFGH")));
+        assertEquals("48213075", Screen.code(List.of("Your code is 48213075")));
+        assertEquals("", Screen.code(List.of("Top 10 in India today", "Season 2")));
+        assertEquals("https://netflix.com/tv8", Screen.link(List.of("Go to netflix.com/tv8 on your phone")));
+        assertEquals("https://www.youtube.com/activate", Screen.signInLink("com.google.android.youtube.tv"));
+    }
 }

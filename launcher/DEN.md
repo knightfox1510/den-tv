@@ -275,6 +275,14 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   Gemini** on, a picture of the screen goes to Gemini when an app hides its words (Android 11 and later; apps playing
   protected video come out black). **What can you see?** checks the app on the TV now: what it reveals, how much can
   be picked, whether a picture works, with a small picture on the phone. Nothing read is kept.
+- **More with the screen** (reading it allowed; `Screen`): **"what's this?"** (the selected title: what it is, two
+  stars, its rating, from Gemini's search), **"skip" / "skip intro"** (the player's own Skip button; and **Skip intros
+  for me**, off by default, presses Skip intro, recap or ad by itself while a video app is open, looking every couple
+  of seconds), **"English subtitles" / "subtitles off" / "Hindi audio"** (opens the player's language menu and picks
+  it, where the player names them), **"continue The Bear"** (plays it, then presses Resume or Continue on its page),
+  **"remember this"** (the selected title onto My list), **"What should I watch?" in a streaming app** (Gemini chooses
+  from what the app is showing, with a "Select it" button), and **"help me sign in"** (the sign-in code on screen,
+  said, and shown on the phone with the link to open; a picture to Gemini when the app hides it and pictures are on).
 - **Screensavers** (`DenScenes`; phone: Tweak → Home → Screensaver; used by the system screensaver and Home's idle
   clock). Drawn in code from what the TV already has, no Gemini requests: **Glance board, with Jarvis** (the default:
   the reactor, time and date on one side; weather, air quality as a dial, markets, up next, new episodes, your list

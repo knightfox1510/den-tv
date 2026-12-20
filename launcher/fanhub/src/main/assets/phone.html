@@ -398,9 +398,10 @@
       <p id="vaFixed" class="hint" hidden>This TV's volume is fixed (a soundbar or receiver sets it), so the voice speaks at whatever the TV is at.</p>
       <div class="row"><button id="vaTest" class="ghost">Hear it</button><button id="vaGn" class="ghost">Goodnight now</button></div>
       <h3 style="margin:18px 0 4px;font-size:16px">The screen</h3>
-      <p class="hint" style="margin-top:0">With this on, Jarvis reads what the app in front shows, when you give a command: "select Stranger Things", "play the second one", "open My List", "what's on screen?". It keeps nothing it reads. "Play …" in Netflix, YouTube, Prime or Hotstar searches that app either way.</p>
+      <p class="hint" style="margin-top:0">With this on, Jarvis reads what the app in front shows, when you give a command: "select Stranger Things", "play the second one", "open My List", "what's on screen?", "what's this?", "skip intro", "English subtitles", "Hindi audio", "continue The Bear", "remember this", "help me sign in". It keeps nothing it reads. "Play …" in Netflix, YouTube, Prime or Hotstar searches that app either way.</p>
       <label class="toggle"><span>Let Jarvis read the screen<small>Through the den-tv helper; only when you ask</small></span><input type="checkbox" id="scRead"></label>
       <label class="toggle"><span>Pictures to Gemini<small>When an app hides its words, a picture of the screen goes to Gemini to read (uses a Gemini request)</small></span><input type="checkbox" id="scPics"></label>
+      <label class="toggle"><span>Skip intros for me<small>While a video app is open, presses Skip intro, Skip recap or Skip ad when it shows (needs reading the screen on)</small></span><input type="checkbox" id="scSkip"></label>
       <button id="scCheck" class="ghost">What can you see? (check the app on the TV now)</button>
       <div id="scOut" class="msg" role="status"></div>
       <p class="hint">Gemini (TV → Keys and live data) gives it fresh lines every day and understands anything you ask; without a key it knows the everyday commands. It speaks with the TV's own voice; a missing language can be added in the TV's Settings → System → Language → Text-to-speech.</p>
@@ -1226,7 +1227,7 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['What should I watch?', 'Play Stranger Things', 'Play the second one', "What's on screen?", 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
+  const ASK = ['What should I watch?', 'Play Stranger Things', 'Play the second one', "What's on screen?", "What's this?", 'Skip intro', 'English subtitles', 'Continue The Bear', 'Remember this', 'Help me sign in', 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
@@ -1238,6 +1239,10 @@
     if (!r.ok) { say($('askMsg'), r.error || 'Couldn\'t do that.', true); return; }
     const bad = (r.did || []).filter((d) => (d.result || '').startsWith('no:'));
     say($('askMsg'), r.said ? '“' + r.said + '”' : bad.length ? bad[0].result.slice(3) : 'Done.', !!bad.length && !r.said);
+    if (r.code || r.link) {   // a sign-in code read off the TV: the code, and the link to open on this phone
+      const m = $('askMsg'); if (r.code) { const c = el('p', null, 'Code: '); const b = el('b', null, r.code); b.style.cssText = 'font-size:22px;letter-spacing:.12em'; c.appendChild(b); m.appendChild(c); }
+      if (r.link) { const a = el('a', null, 'Open ' + r.link.replace(/^https?:\/\//, '')); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }
+    }
     $('askBox').value = '';
   }
   $('askGo').addEventListener('click', ask);
@@ -1283,7 +1288,8 @@
   $('vaOn').addEventListener('change', () => vaSave({ on: $('vaOn').checked }));
   $('vaName').addEventListener('change', () => vaSave({ name: $('vaName').value.trim() }));
   // ---- The screen: the switches and the check ----
-  async function loadScreen() { const r = (await api('/api/screen')).json; $('scRead').checked = !!r.read; $('scPics').checked = !!r.pictures; }
+  async function loadScreen() { const r = (await api('/api/screen')).json; $('scRead').checked = !!r.read; $('scPics').checked = !!r.pictures; $('scSkip').checked = !!r.auto_skip; }
+  $('scSkip').addEventListener('change', () => api('/api/screen', { auto_skip: $('scSkip').checked }));
   $('scRead').addEventListener('change', () => api('/api/screen', { read: $('scRead').checked }));
   $('scPics').addEventListener('change', () => api('/api/screen', { pictures: $('scPics').checked }));
   $('scCheck').addEventListener('click', async () => {

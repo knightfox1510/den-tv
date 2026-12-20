@@ -112,7 +112,7 @@ final class Api {
             }
             case "/api/screen": {   // GET: the switches; {check: true}: what Jarvis can get from the app in front; {read, pictures}: the switches
                 if (in.optBoolean("check")) return Screen.check(ctx).put("settings", Screen.settings(ctx));
-                if (in.has("read") || in.has("pictures")) Screen.set(ctx, in);
+                if (in.has("read") || in.has("pictures") || in.has("auto_skip")) Screen.set(ctx, in);
                 return Screen.settings(ctx).put("ok", true);
             }
             case "/api/watchlist": {

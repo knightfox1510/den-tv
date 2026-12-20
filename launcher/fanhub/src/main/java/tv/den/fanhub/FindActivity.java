@@ -30,7 +30,7 @@ import java.net.URL;
 /**
  * Jarvis's answer panel, over whatever is on: "Find anything" (a title, its poster and the services that have it,
  * each button opening it in that app on this TV) and "What should I watch?" (a few suggestions, each with a button).
- * extras: "json" {heading, items: [{title, line, poster, actions: [{label, pkg, q, find, list_add, list_remove}]}]}. Back closes it.
+ * extras: "json" {heading, items: [{title, line, poster, actions: [{label, pkg, q, find, list_add, list_remove, select}]}]}. Back closes it.
  */
 public final class FindActivity extends Activity {
     static final String EXTRA_JSON = "json";
@@ -81,7 +81,7 @@ public final class FindActivity extends Activity {
             for (int k = 0; acts != null && k < acts.length() && k < 4; k++) {
                 JSONObject a = acts.optJSONObject(k);
                 boolean on = !a.optString("pkg").isEmpty() || !a.optString("find").isEmpty() || !a.optString("q").isEmpty()
-                        || !a.optString("list_add").isEmpty() || !a.optString("list_remove").isEmpty();
+                        || !a.optString("list_add").isEmpty() || !a.optString("list_remove").isEmpty() || !a.optString("select").isEmpty();
                 Button b = button(a.optString("label"), on);
                 b.setEnabled(on);
                 b.setOnClickListener(v -> act(a));
@@ -118,6 +118,11 @@ public final class FindActivity extends Activity {
                     ok = true;
                 }
                 else if (!remove.isEmpty()) { ok = !Watchlist.remove(this, remove).isEmpty(); }
+                else if (!a.optString("select").isEmpty()) {   // on the app's own screen, once this panel is gone
+                    runOnUiThread(this::finish);
+                    android.os.SystemClock.sleep(700);
+                    ok = !Screen.select(this, a.optString("select"), 2500).startsWith("no:");
+                }
                 else if (!find.isEmpty()) { Jarvis.ask(this, "find " + find); ok = true; }
                 else if (!pkg.isEmpty()) ok = Tmdb.open(this, pkg, q);
                 else ok = Voice.search(this, q, "tv") != null;

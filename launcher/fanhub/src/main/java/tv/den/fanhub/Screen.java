@@ -53,13 +53,14 @@ final class Screen {
     static boolean pictures(Context ctx) { return prefs(ctx).getBoolean("pictures", false); }
 
     static JSONObject settings(Context ctx) throws JSONException {
-        return new JSONObject().put("read", allowed(ctx)).put("pictures", pictures(ctx)).put("helper", Helper.on());
+        return new JSONObject().put("read", allowed(ctx)).put("pictures", pictures(ctx)).put("auto_skip", autoSkip(ctx)).put("helper", Helper.on());
     }
 
     static void set(Context ctx, JSONObject in) {
         SharedPreferences.Editor e = prefs(ctx).edit();
         if (in.has("read")) e.putBoolean("read", in.optBoolean("read"));
         if (in.has("pictures")) e.putBoolean("pictures", in.optBoolean("pictures"));
+        if (in.has("auto_skip")) e.putBoolean("auto_skip", in.optBoolean("auto_skip"));
         e.apply();
     }
 
@@ -237,6 +238,230 @@ final class Screen {
                 .put("generationConfig", new JSONObject().put("maxOutputTokens", 120).put("thinkingConfig", new JSONObject().put("thinkingBudget", 0)));
         JSONObject r = Gemini.post("https://generativelanguage.googleapis.com/v1beta/models/" + Jarvis.FAST[1] + ":generateContent", body.toString(), key, 20_000);
         return cut(WebFind.text(r).trim(), 300);
+    }
+
+    // ---- the selected thing, and buttons by name ---------------------------------------------------------------------
+
+    /** The words of what's selected now ("" when nothing, or the app doesn't say). */
+    static String focusedText() {
+        List<Item> items = Helper.items();
+        Item f = null;
+        for (Item i : items) if (i.focused) { f = i; break; }
+        if (f == null) return "";
+        // A selected tile often has no words of its own: the words inside its box.
+        if (f.text.length() >= 2) return f.text;
+        for (Item i : items) if (f.bounds.contains(i.bounds) && i.text.length() >= 2) return i.text;
+        return "";
+    }
+
+    /** A title from a tile's words: "Stranger Things, Season 4, 2022" as "Stranger Things". Pure, for tests. */
+    static String title(String words) {
+        String w = words == null ? "" : words.trim();
+        w = w.split("\\s*[,|•·\\n]\\s*")[0];
+        w = w.replaceAll("(?i)\\s*[-:]\\s*(season|series|episode|ep\\.?|s\\d+|part)\\b.*$", "");
+        w = w.replaceAll("(?i)\\b(watch now|play|resume|new episode|new season|top 10|trailer)\\b", "").trim();
+        return w;
+    }
+
+    /** Picks the first button found among these names, in this order; the name picked, or null. Waits up to waitMs. */
+    static String pickAny(List<String> names, long waitMs) {
+        long until = SystemClock.uptimeMillis() + waitMs;
+        do {
+            List<Item> items = Helper.items();
+            for (String want : names) {
+                String w = Tmdb.simple(want);
+                for (Item i : items) {
+                    String t = Tmdb.simple(i.text);
+                    if (!t.isEmpty() && (t.equals(w) || t.startsWith(w + " ")) && Helper.pick(i.node)) return want;
+                }
+            }
+            SystemClock.sleep(400);
+        } while (SystemClock.uptimeMillis() < until);
+        return null;
+    }
+
+    private static String needs(Context ctx) {
+        if (!Helper.on()) return "no:Switch on the den-tv helper on the TV first.";
+        if (!allowed(ctx)) return "no:Let me read the screen first: on the phone, Remote, Voice assistant, The screen.";
+        return null;
+    }
+
+    static final List<String> SKIPS = List.of("Skip intro", "Skip recap", "Skip ad", "Skip ads", "Skip credits", "Skip opening", "Skip", "Next episode", "Next Episode");
+
+    /** "skip" / "skip intro": presses the player's own Skip button, when it shows one. */
+    static String skip(Context ctx, String what) {
+        String n = needs(ctx);
+        if (n != null) return n;
+        List<String> order = new ArrayList<>();
+        if (what != null && !what.isEmpty()) for (String s : SKIPS) if (Tmdb.simple(s).contains(Tmdb.simple(what))) order.add(s);
+        order.addAll(SKIPS);
+        String got = pickAny(order, 1500);
+        return got == null ? "no:I don't see a Skip button right now." : "";
+    }
+
+    /**
+     * Subtitles and audio: opens the player's language menu and picks the language (or Off). Players differ; this
+     * works where the player names its menu and its choices.
+     */
+    static String subtitles(Context ctx, String kind, String lang, boolean on) {
+        String n = needs(ctx);
+        if (n != null) return n;
+        String menu = pickAny(List.of("Audio & Subtitles", "Audio and subtitles", "Audio & subtitles", "Subtitles", "Captions", "Subtitles/CC", "CC", "Languages", "Language", "Audio"), 1500);
+        if (menu == null) return "no:I can't find the player's subtitles menu. Press OK once to bring up the player, then ask again.";
+        SystemClock.sleep(900);
+        String want = !on ? "Off" : lang == null || lang.isEmpty() ? "English" : Character.toUpperCase(lang.charAt(0)) + lang.substring(1);
+        List<String> names = new ArrayList<>(List.of(want));
+        if (!on) names.addAll(List.of("None", "Subtitles off", "Captions off"));
+        else if ("subtitles".equals(kind)) { names.add(want + " [CC]"); names.add(want + " (CC)"); names.add(want + " subtitles"); }
+        String got = pickAny(names, 2500);
+        if (got == null) return "no:I opened the menu, but I don't see " + want + " in it.";
+        return "say:" + ("audio".equals(kind) ? want + " audio." : on ? want + " subtitles on." : "Subtitles off.");
+    }
+
+    /** "continue The Bear": plays it, then presses Resume (or Continue, or Play) on its page. */
+    static String resume(Context ctx, String q, boolean hindi) throws JSONException {
+        String r = play(ctx, q, hindi);
+        if (r.startsWith("no:") || !allowed(ctx) || !Helper.on()) return r;
+        new Thread(() -> {
+            SystemClock.sleep(3500);   // the title's page opens
+            String got = pickAny(List.of("Resume", "Continue watching", "Continue Watching", "Continue", "Resume episode", "Play", "Watch now", "Watch Now"), 7000);
+            if (got != null) Jarvis.done(ctx, "✓ " + got + " · " + q);
+        }).start();
+        return r;
+    }
+
+    /** "what's this?": what the selected title is, who's in it, and whether it's worth it, from Gemini's search. */
+    static String about(Context ctx) {
+        String n = needs(ctx);
+        if (n != null) return n;
+        String t = title(focusedText());
+        if (t.isEmpty()) return "no:I can't tell what's selected here. Move onto a title and ask again.";
+        String key = Store.geminiKey(ctx);
+        if (key.isEmpty()) return "say:That's " + t + ". Add a Gemini key and I'll tell you more about it.";
+        try {
+            JSONObject r = WebFind.ask(key, Store.geminiModel(ctx), "Search the web, then tell a TV viewer in India about \"" + t + "\" (the film or show selected on their TV"
+                    + (Helper.front() == null ? "" : ", in " + label(ctx, Helper.front())) + "). Reply ONLY with JSON {\"say\": at most 3 short spoken sentences: what it is, "
+                    + "two of its stars, and how it's rated (IMDb or Rotten Tomatoes); no spoilers}.");
+            String say = r.optString("say").trim();
+            Memory.found(ctx, new JSONObject().put("title", t).put("type", "web").put("id", Math.abs((long) t.toLowerCase(Locale.ROOT).hashCode())).put("services", new JSONArray()));
+            return say.isEmpty() ? "say:That's " + t + "." : "say:" + cut(say, 400);
+        } catch (IOException | JSONException e) {
+            return "say:That's " + t + ".";
+        }
+    }
+
+    /** "remember this": the selected title, for My list. */
+    static String selectedTitle(Context ctx) { return allowed(ctx) && Helper.on() ? title(focusedText()) : ""; }
+
+    /** The words on screen a viewer could pick (titles, rows), for suggestions: up to n, short ones. */
+    static List<String> titles(int n) {
+        List<String> out = new ArrayList<>();
+        for (Item i : Helper.items()) {
+            String t = title(i.text);
+            if (!i.pickable || t.length() < 2 || t.length() > 50 || out.contains(t)) continue;
+            out.add(t);
+            if (out.size() >= n) break;
+        }
+        return out;
+    }
+
+    // ---- sign-in codes ----------------------------------------------------------------------------------------------
+
+    /** Where each app's TV sign-in code is typed, when the screen doesn't say. */
+    static String signInLink(String pkg) {
+        String a = app(pkg);
+        if ("netflix".equals(a)) return "https://www.netflix.com/tv8";
+        if ("youtube".equals(a)) return "https://www.youtube.com/activate";
+        if ("prime".equals(a)) return "https://www.primevideo.com/mytv";
+        if ("hotstar".equals(a)) return "https://www.hotstar.com/in/activate";
+        if ("spotify".equals(a)) return "https://www.spotify.com/pair";
+        return "";
+    }
+
+    /** A sign-in code among the words on screen ("ABCD-EFGH", "XK7 9QP", "48213075"), or "". Pure, for tests. */
+    static String code(List<String> words) {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\\b([A-Z0-9]{3,5}[- ][A-Z0-9]{3,5}([- ][A-Z0-9]{3,5})?|[A-Z0-9]{6,10})\\b");
+        for (String w : words) {
+            java.util.regex.Matcher m = p.matcher(w == null ? "" : w.trim());
+            while (m.find()) {
+                String c = m.group(1);
+                boolean digits = c.matches(".*\\d.*"), letters = c.matches(".*[A-Z].*");
+                if (c.replaceAll("[- ]", "").length() >= 6 && (digits || letters && c.contains("-")) && !c.matches("\\d{1,2}[- ]\\d{1,2}.*")) return c;
+            }
+        }
+        return "";
+    }
+
+    /** A web address on screen ("netflix.com/tv8"), or "". */
+    static String link(List<String> words) {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("((https?://)?([a-z0-9-]+\\.)+(com|tv|in|net|org)(/[A-Za-z0-9/_-]*)?)");
+        for (String w : words) {
+            java.util.regex.Matcher m = p.matcher(w == null ? "" : w.toLowerCase(Locale.ROOT));
+            if (m.find()) return m.group(1).startsWith("http") ? m.group(1) : "https://" + m.group(1);
+        }
+        return "";
+    }
+
+    /** "help me sign in": the code and where to type it, said and sent to the phone (as {say, link, code}). */
+    static JSONObject signIn(Context ctx) throws JSONException {
+        JSONObject out = new JSONObject();
+        String n = needs(ctx);
+        if (n != null) return out.put("no", n.substring(3));
+        List<String> words = new ArrayList<>();
+        for (Item i : Helper.items()) words.add(i.text);
+        String code = code(words), link = link(words);
+        if (link.isEmpty()) link = signInLink(Helper.front());
+        if (code.isEmpty() && pictures(ctx) && !Store.geminiKey(ctx).isEmpty()) {
+            Bitmap shot = Helper.screenshot(3000);
+            if (shot != null && !blank(shot)) {
+                try {
+                    JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray()
+                                    .put(new JSONObject().put("inline_data", new JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpeg(shot, 80), Base64.NO_WRAP))))
+                                    .put(new JSONObject().put("text", "This TV screen shows a sign-in code. Reply ONLY with JSON {\"code\": the code exactly as shown, \"link\": the web address to enter it at, or \"\"}.")))))
+                            .put("generationConfig", new JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", new JSONObject().put("thinkingBudget", 0)));
+                    JSONObject r = WebFind.object(WebFind.text(Gemini.post("https://generativelanguage.googleapis.com/v1beta/models/" + Jarvis.FAST[1] + ":generateContent",
+                            body.toString(), Store.geminiKey(ctx), 20_000)));
+                    code = r.optString("code").trim();
+                    if (!r.optString("link").isEmpty()) link = r.optString("link").startsWith("http") ? r.optString("link") : "https://" + r.optString("link");
+                } catch (IOException | JSONException ignored) { }
+                shot.recycle();
+            }
+        }
+        if (code.isEmpty()) return out.put("no", "I don't see a sign-in code on the screen.").put("link", link);
+        String spoken = code.replaceAll("[- ]", " ").replace("", " ").replaceAll("\\s+", " ").trim();
+        return out.put("say", "The code is " + spoken + "." + (link.isEmpty() ? "" : " It's on your phone, with the link.")).put("code", code).put("link", link);
+    }
+
+    // ---- skipping by itself ------------------------------------------------------------------------------------------
+
+    private static android.os.Handler skipper;
+    private static long skippedAt;
+
+    /** "Skip intros for me": while a video app is in front, presses Skip intro / Skip recap / Skip ad when it shows. */
+    static boolean autoSkip(Context ctx) { return prefs(ctx).getBoolean("auto_skip", false); }
+
+    static synchronized void startAutoSkip(Context ctx) {
+        if (skipper != null) return;
+        android.os.HandlerThread th = new android.os.HandlerThread("den-skip");
+        th.start();
+        skipper = new android.os.Handler(th.getLooper());
+        Context app = ctx.getApplicationContext();
+        skipper.post(new Runnable() {
+            @Override public void run() {
+                long wait = 15_000;
+                try {
+                    android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+                    if (autoSkip(app) && allowed(app) && Helper.on() && pm != null && pm.isInteractive() && app(Helper.front()) != null) {
+                        wait = 2500;   // a video app in front: look every couple of seconds
+                        if (SystemClock.uptimeMillis() - skippedAt > 20_000) {
+                            String got = pickAny(List.of("Skip intro", "Skip Intro", "Skip recap", "Skip Recap", "Skip ad", "Skip Ad", "Skip ads", "Skip Ads"), 0);
+                            if (got != null) { skippedAt = SystemClock.uptimeMillis(); Jarvis.done(app, "✓ " + got); }
+                        }
+                    }
+                } catch (RuntimeException ignored) { }
+                skipper.postDelayed(this, wait);
+            }
+        });
     }
 
     // ---- play a title in the app that's open ------------------------------------------------------------------------

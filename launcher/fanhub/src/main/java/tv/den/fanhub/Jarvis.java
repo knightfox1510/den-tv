@@ -239,6 +239,24 @@ final class Jarvis {
 
     static JSONObject listAndPeople(String t) throws JSONException {
         Matcher m;
+        // The screen: what's this, skipping, subtitles, resuming, signing in, remembering.
+        if (t.matches("(what'?s|what is) (this|that)( (show|movie|film|series|one))?( about)?|tell me (more )?about (this|that)( one| show| movie)?|who'?s in (this|that)( one)?|is (this|that) (one )?(any )?good|(ye|yeh) kya hai|(is|iske) baare mein batao"))
+            return act("about");
+        if ((m = Pattern.compile("^skip( the)?( (intro|recap|ad|ads|credits|opening))?$|^(intro|ad|ads) skip karo$").matcher(t)).find())
+            return act("skip").put("what", m.group(3) != null ? m.group(3) : m.group(4) != null ? m.group(4) : "");
+        if ((m = Pattern.compile("^(turn on|switch on|show|enable|put on|start) (the )?(english |hindi |tamil |telugu |malayalam |kannada |bengali |marathi )?(subtitles|captions|subs|cc)$").matcher(t)).find())
+            return act("subs").put("kind", "subtitles").put("lang", m.group(3) == null ? "english" : m.group(3).trim()).put("on", true);
+        if (t.matches("(turn off|switch off|hide|disable|stop|no|remove) (the )?(subtitles|captions|subs|cc)|(subtitles|captions) (off|band karo|hatao)"))
+            return act("subs").put("kind", "subtitles").put("lang", "").put("on", false);
+        if ((m = Pattern.compile("^(switch|change)( the)? (audio|language|sound) to (\\w+)$|^(english|hindi|tamil|telugu|malayalam|kannada|bengali|marathi|japanese|korean) (audio|dub|dubbed)$|^(hindi|english|tamil|telugu) (mein|me) (sunao|chalao|lagao)$").matcher(t)).find())
+            return act("subs").put("kind", "audio").put("lang", m.group(4) != null ? m.group(4) : m.group(5) != null ? m.group(5) : m.group(7)).put("on", true);
+        if ((m = Pattern.compile("^(continue|resume|carry on with|pick up|keep watching) (watching )?(.+)$").matcher(t)).find()
+                && !m.group(3).matches("(watching|what i was watching|my show|where i left off|it|this|the video|playing)"))
+            return act("resume").put("q", m.group(3));
+        if (t.matches("(help me )?(sign|log) ?in|(what'?s|read|tell me|show me) the (sign ?in |activation |tv |login )?code|activate( this)?( tv)?|sign ?in code"))
+            return act("signin");
+        if (t.matches("(remember|save|bookmark|keep) (this|that)( one| show| movie| for later)?|add (this|that)( one)? to (my |the )?(watch ?)?list"))
+            return act("list_add").put("q", "this");
         // The screen: what's on it, and picking things on it.
         if (t.matches("(what'?s|what is) on (the )?(screen|tv)( now)?|what (can|do) you see|read (the |my )?screen|screen (pe|par) kya hai|describe (the )?screen"))
             return act("screen");
@@ -311,7 +329,10 @@ final class Jarvis {
                 + "{\"do\":\"list_add\",\"q\":title or \"this\"} (add to the watchlist), {\"do\":\"list_remove\",\"q\":title}, {\"do\":\"list_show\"}, "
                 + "{\"do\":\"person\",\"name\":name} (who's watching now), {\"do\":\"who\"}, "
                 + "{\"do\":\"play\",\"q\":title} (play a film, show, song or video in the app that's open, else where it streams), "
-                + "{\"do\":\"select\",\"q\":words on screen or \"second\"} (pick something on screen), {\"do\":\"screen\"} (say what's on screen). "
+                + "{\"do\":\"select\",\"q\":words on screen or \"second\"} (pick something on screen), {\"do\":\"screen\"} (say what's on screen), "
+                + "{\"do\":\"about\"} (what the selected title is), {\"do\":\"skip\",\"what\":\"intro|recap|ad|\"} (press the player's Skip), "
+                + "{\"do\":\"subs\",\"kind\":\"subtitles|audio\",\"lang\":\"english\",\"on\":true}, {\"do\":\"resume\",\"q\":title} (continue a show), "
+                + "{\"do\":\"signin\"} (read the TV's sign-in code). "
                 + "\"play this\" means key ok. No actions for small talk: just say something kind and brief. "
                 + "Never invent facts like live scores; use {\"do\":\"score\"} for those.\nApps: " + apps + "\nLooks: " + looks + "\nRequest: " + text;
     }
@@ -378,7 +399,10 @@ final class Jarvis {
                 case "suggest": out.put(act(d).put("mood", cut(x.optString("mood"), 40))); break;
                 case "history": out.put(act(d).put("when", cut(x.optString("when", " today"), 20))); break;
                 case "list_add": case "list_remove": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
-                case "list_show": case "who": case "screen": out.put(act(d)); break;
+                case "list_show": case "who": case "screen": case "about": case "signin": out.put(act(d)); break;
+                case "skip": out.put(act(d).put("what", cut(x.optString("what"), 20))); break;
+                case "subs": out.put(act(d).put("kind", "audio".equals(x.optString("kind")) ? "audio" : "subtitles").put("lang", cut(x.optString("lang"), 20)).put("on", x.optBoolean("on", true))); break;
+                case "resume": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
                 case "select": case "play": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
                 case "person": if (!x.optString("name").trim().isEmpty()) out.put(act(d).put("name", cut(x.optString("name"), 30))); break;
                 case "scroll": if (KEYS.subList(0, 4).contains(x.optString("dir"))) out.put(act(d).put("dir", x.optString("dir")).put("ms", clamp(x.optInt("ms", 700), 250, 2000))); break;
@@ -442,6 +466,11 @@ final class Jarvis {
             case "list_remove": return "Off the list";
             case "list_show": return "Your list";
             case "screen": return "Reading the screen";
+            case "about": return "About this";
+            case "skip": return "Skip" + (a.optString("what").isEmpty() ? "" : " " + a.optString("what"));
+            case "subs": return "audio".equals(a.optString("kind")) ? "Audio: " + a.optString("lang") : a.optBoolean("on", true) ? "Subtitles: " + a.optString("lang") : "Subtitles off";
+            case "resume": return "Continuing " + a.optString("q");
+            case "signin": return "Sign-in code";
             case "select": return "Selecting " + a.optString("q");
             case "play": return "Playing " + a.optString("q");
             case "person": return "Watching: " + a.optString("name");
@@ -478,6 +507,9 @@ final class Jarvis {
             ctx.getContentResolver().call(Uri.parse(L), "say", text, extras);
         } catch (RuntimeException ignored) { }
     }
+
+    /** More to hand the phone with the answer (a sign-in code and its link), for this request. */
+    static final ThreadLocal<JSONObject> extra = new ThreadLocal<>();
 
     static JSONObject ask(Context ctx, String text) throws JSONException {
         heard(ctx, text);
@@ -531,7 +563,11 @@ final class Jarvis {
         }
         if (speak.isEmpty() && "rules".equals(plan.optString("by")) && actions != null && actions.length() > 0) speak = "";   // plain commands just happen
         if (!speak.isEmpty()) { say(ctx, speak, plan.optString("lang", "")); Memory.said(ctx, speak); }
-        return new JSONObject().put("ok", true).put("said", speak).put("did", did).put("by", plan.optString("by", "gemini")).put("note", note);
+        JSONObject res = new JSONObject().put("ok", true).put("said", speak).put("did", did).put("by", plan.optString("by", "gemini")).put("note", note);
+        JSONObject more = extra.get();
+        extra.remove();
+        if (more != null) { if (!more.optString("link").isEmpty()) res.put("link", more.optString("link")); if (!more.optString("code").isEmpty()) res.put("code", more.optString("code")); }
+        return res;
     }
 
     /** Runs one action: "" when done quietly, "say:..." with something to say, "no:..." when it couldn't. */
@@ -693,6 +729,15 @@ final class Jarvis {
             case "history": return "say:" + history(ctx, a.optString("when", " today"));
             case "list_add": return listAdd(ctx, a.optString("q"), hindi);
             case "screen": return Screen.describe(ctx);
+            case "about": return Screen.about(ctx);
+            case "skip": return Screen.skip(ctx, a.optString("what"));
+            case "subs": return Screen.subtitles(ctx, a.optString("kind", "subtitles"), a.optString("lang"), a.optBoolean("on", true));
+            case "resume": return Screen.resume(ctx, a.optString("q"), hindi);
+            case "signin": {
+                JSONObject r = Screen.signIn(ctx);
+                extra.set(r);
+                return r.has("no") ? "no:" + r.optString("no") : "say:" + r.optString("say");
+            }
             case "select": return Screen.select(ctx, a.optString("q"), 1500);
             case "play": return Screen.play(ctx, a.optString("q"), hindi);
             case "list_remove": {
@@ -879,6 +924,8 @@ final class Jarvis {
         if (Keys.key(ctx, "tmdb").isEmpty() && Store.geminiKey(ctx).isEmpty())
             return "no:" + (hindi ? "लिस्ट के लिए पहले Gemini key जोड़िए (फ़ोन: TV → Keys)।" : "The list needs the Gemini key (or a TMDB key) first: on the phone, TV, then Keys.");
         String w = q == null ? "" : q.trim();
+        String onScreen = w.matches("(?i)this|it|that") ? Screen.selectedTitle(ctx) : "";
+        if (!onScreen.isEmpty()) w = onScreen;   // "remember this": the title selected on screen
         JSONObject hit = w.matches("(?i)this|it|that") ? Memory.lastFound(ctx) : null;
         List<String> services = null;
         if (hit != null && "web".equals(hit.optString("type"))) services = WebFind.services(hit);
@@ -975,11 +1022,16 @@ final class Jarvis {
                 StringBuilder follows = new StringBuilder();
                 for (FanHub.Team t : cfg.teams) follows.append(t.name).append(", ");
                 for (String sh : cfg.shows) follows.append(sh).append(", ");
+                // In a streaming app, with reading the screen allowed: what that app is showing now, to choose from.
+                String frontPkg = Helper.front() == null ? "" : Helper.front();
+                List<String> onScreen = Screen.app(frontPkg) != null && Screen.allowed(ctx) && Helper.on() ? Screen.titles(30) : new ArrayList<>();
+                String shown = onScreen.isEmpty() ? "" : " They're in " + label(ctx, frontPkg) + " now, which shows: " + String.join("; ", onScreen)
+                        + ". Prefer real titles from that list (exact words), then others.";
                 String prompt = "Suggest 3 things to watch right now on an Android TV in India. Part of day: " + part + ", "
                         + new java.text.SimpleDateFormat("EEEE", Locale.ENGLISH).format(new java.util.Date(now)) + ". "
                         + (mood.isEmpty() ? "" : "Mood: " + mood + ". ") + "Apps on the TV: " + appNames(ctx) + ". Their week at this time: " + used
                         + ". They follow: " + follows + ". On their watchlist (don't repeat these): " + listed
-                        + (who == null || who.guest || who.name.isEmpty() ? "" : ". Viewer: " + who.name) + ". Prefer well-known titles really available in India on those apps; mix their habits with something new. "
+                        + (who == null || who.guest || who.name.isEmpty() ? "" : ". Viewer: " + who.name) + ". Prefer well-known titles really available in India on those apps; mix their habits with something new." + shown + " "
                         + "Reply ONLY with JSON {\"say\": one short friendly spoken line suggesting the first, \"items\": [{\"title\", \"app\" (from the app list), \"why\" (under 12 words)}]}.";
                 JSONObject r = askJson(key, Store.geminiModel(ctx), prompt);
                 JSONArray ideas = r.optJSONArray("items");
@@ -987,6 +1039,7 @@ final class Jarvis {
                     JSONObject x = ideas.getJSONObject(i);
                     ResolveInfo app = findApp(ctx, x.optString("app"));
                     JSONArray acts = new JSONArray();
+                    for (String sh : onScreen) if (Screen.score(x.optString("title"), sh) >= 70) { acts.put(new JSONObject().put("label", "Select it").put("select", sh)); break; }
                     if (app != null) acts.put(new JSONObject().put("label", "Open in " + label(ctx, app.activityInfo.packageName)).put("pkg", app.activityInfo.packageName).put("q", x.optString("title")));
                     acts.put(new JSONObject().put("label", "Where it streams").put("find", x.optString("title")));
                     items.put(new JSONObject().put("title", cut(x.optString("title"), 80)).put("line", cut(x.optString("why"), 120) + (app == null ? "" : " · " + label(ctx, app.activityInfo.packageName))).put("actions", acts));
