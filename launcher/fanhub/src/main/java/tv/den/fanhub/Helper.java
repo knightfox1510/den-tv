@@ -18,7 +18,9 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * opening apps while another app is in front, and the phone's arrows and OK (it finds the selected item and moves
  * the selection, on Android 12 and earlier, where an app can't press keys). It also notes which app is in front, for
  * screen time and the kids timer, and, once you have set some up, it answers your remote's own buttons (RemoteKeys).
- * It reads nothing else on screen, and never keeps or sends anything it sees.
+ * It reads what's on screen only when you ask (Screen: the screen check, and with "Let Jarvis read the screen" on,
+ * commands like "select Stranger Things"), and never keeps or sends anything it sees, except a picture to Gemini when
+ * you have allowed that.
  */
 public final class Helper extends AccessibilityService {
     private static volatile Helper running;
@@ -148,6 +150,63 @@ public final class Helper extends AccessibilityService {
             if (f != null) return f;
         }
         return null;
+    }
+
+    // ---- reading the screen (only when asked: Screen) --------------------------------------------------------------
+
+    /** What the app in front tells screen readers: each visible item's words, and whether it can be picked. */
+    static java.util.List<Screen.Item> items() {
+        java.util.List<Screen.Item> out = new java.util.ArrayList<>();
+        Helper h = running;
+        AccessibilityNodeInfo root = h == null ? null : h.getRootInActiveWindow();
+        if (root != null) walk(root, 0, out);
+        return out;
+    }
+
+    private static void walk(AccessibilityNodeInfo n, int depth, java.util.List<Screen.Item> out) {
+        if (n == null || depth > 40 || out.size() > 400) return;
+        if (n.isVisibleToUser()) {
+            CharSequence t = n.getText(), d = n.getContentDescription();
+            String words = (t != null && t.length() > 0 ? t.toString() : d != null ? d.toString() : "").trim();
+            if (!words.isEmpty()) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                n.getBoundsInScreen(r);
+                out.add(new Screen.Item(words, n.isClickable() || n.isFocusable(), n.isFocused() || n.isAccessibilityFocused(), r, n));
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), depth + 1, out);
+    }
+
+    /** Picks an item: clicks it or the nearest thing round it that can be clicked; else selects it. */
+    static boolean pick(AccessibilityNodeInfo n) {
+        for (AccessibilityNodeInfo x = n; x != null; x = x.getParent())
+            if (x.isClickable()) return x.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        for (AccessibilityNodeInfo x = n; x != null; x = x.getParent())
+            if (x.isFocusable()) return x.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        return false;
+    }
+
+    /** A picture of the screen (Android 11 and later), or null: apps showing protected video come out black. */
+    static android.graphics.Bitmap screenshot(long waitMs) {
+        Helper h = running;
+        if (h == null || Build.VERSION.SDK_INT < 30) return null;
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        android.graphics.Bitmap[] out = new android.graphics.Bitmap[1];
+        try {
+            h.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, h.getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult r) {
+                    try {
+                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                        out[0] = hw == null ? null : hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        r.getHardwareBuffer().close();
+                    } catch (RuntimeException ignored) { }
+                    done.countDown();
+                }
+                @Override public void onFailure(int code) { done.countDown(); }
+            });
+            done.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (RuntimeException | InterruptedException ignored) { }
+        return out[0];
     }
 
     /** Runs on the helper's main thread (the phone's requests arrive on the web server's). */

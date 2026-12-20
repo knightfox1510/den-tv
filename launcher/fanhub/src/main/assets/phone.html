@@ -397,6 +397,12 @@
       <label for="vaMode">At night</label><select id="vaMode"><option value="quiet">Speak at the night volume</option><option value="silent">Stay silent (answers to "Ask" only)</option></select>
       <p id="vaFixed" class="hint" hidden>This TV's volume is fixed (a soundbar or receiver sets it), so the voice speaks at whatever the TV is at.</p>
       <div class="row"><button id="vaTest" class="ghost">Hear it</button><button id="vaGn" class="ghost">Goodnight now</button></div>
+      <h3 style="margin:18px 0 4px;font-size:16px">The screen</h3>
+      <p class="hint" style="margin-top:0">With this on, Jarvis reads what the app in front shows, when you give a command: "select Stranger Things", "play the second one", "open My List", "what's on screen?". It keeps nothing it reads. "Play …" in Netflix, YouTube, Prime or Hotstar searches that app either way.</p>
+      <label class="toggle"><span>Let Jarvis read the screen<small>Through the den-tv helper; only when you ask</small></span><input type="checkbox" id="scRead"></label>
+      <label class="toggle"><span>Pictures to Gemini<small>When an app hides its words, a picture of the screen goes to Gemini to read (uses a Gemini request)</small></span><input type="checkbox" id="scPics"></label>
+      <button id="scCheck" class="ghost">What can you see? (check the app on the TV now)</button>
+      <div id="scOut" class="msg" role="status"></div>
       <p class="hint">Gemini (TV → Keys and live data) gives it fresh lines every day and understands anything you ask; without a key it knows the everyday commands. It speaks with the TV's own voice; a missing language can be added in the TV's Settings → System → Language → Text-to-speech.</p>
       <h3 style="margin:16px 0 4px">For each person</h3>
       <label for="vaWho">Person</label><select id="vaWho"></select>
@@ -1220,7 +1226,7 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['What should I watch?', 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
+  const ASK = ['What should I watch?', 'Play Stranger Things', 'Play the second one', "What's on screen?", 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
@@ -1260,7 +1266,7 @@
     const max = parseInt(r.max_volume || '15', 10);
     ['vaDay', 'vaNight'].forEach((id) => { $(id).max = max; });
     $('vaDay').value = r.vol_day; $('vaNight').value = r.vol_night; $('vaDayN').textContent = r.vol_day; $('vaNightN').textContent = r.vol_night;
-    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet'; $('vaBrief').value = r.brief || 'both';
+    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet'; $('vaBrief').value = r.brief || 'both'; loadScreen();
     $('vaFixed').hidden = r.fixed_volume !== '1';
     $('vaSum').textContent = r.on === '1' ? (r.name || 'On') + ' · ' + r.chat + (r.night_now === '1' ? ' · night' : '') : 'Off';
     try { vaPeople = JSON.parse(r.people_json || '{}'); } catch (e) { vaPeople = {}; }
@@ -1276,6 +1282,20 @@
   }
   $('vaOn').addEventListener('change', () => vaSave({ on: $('vaOn').checked }));
   $('vaName').addEventListener('change', () => vaSave({ name: $('vaName').value.trim() }));
+  // ---- The screen: the switches and the check ----
+  async function loadScreen() { const r = (await api('/api/screen')).json; $('scRead').checked = !!r.read; $('scPics').checked = !!r.pictures; }
+  $('scRead').addEventListener('change', () => api('/api/screen', { read: $('scRead').checked }));
+  $('scPics').addEventListener('change', () => api('/api/screen', { pictures: $('scPics').checked }));
+  $('scCheck').addEventListener('click', async () => {
+    const out = $('scOut'); out.innerHTML = ''; out.textContent = 'Looking at the TV…'; $('scCheck').disabled = true;
+    const r = (await api('/api/screen', { check: true })).json; $('scCheck').disabled = false; out.textContent = '';
+    if (!r.helper) { out.textContent = r.verdict || 'Switch on the den-tv helper first.'; return; }
+    out.appendChild(el('p', null, (r.label || r.app || 'The app in front') + ': ' + r.verdict));
+    out.appendChild(el('p', 'hint', r.readable + ' things readable, ' + r.pickable + ' can be picked. Picture: ' + ({ works: 'works', black: 'blocked by the app', unsupported: 'not on this Android', failed: "didn't work" }[r.picture] || r.picture) + '.'));
+    if (r.thumb) { const im = el('img'); im.src = r.thumb; im.alt = 'What the TV shows'; im.style.cssText = 'width:100%;border-radius:10px;margin:8px 0'; out.appendChild(im); }
+    if ((r.items || []).length) { const ul = el('ul'); ul.style.cssText = 'margin:6px 0;padding-left:18px;max-height:220px;overflow:auto';
+      r.items.forEach((x) => { const li = el('li', null, x.text + (x.focused ? '  ← selected' : '')); if (!x.pick) li.style.opacity = '.6'; ul.appendChild(li); }); out.appendChild(ul); }
+  });
   ['vaChat', 'vaLang', 'vaMode', 'vaBrief'].forEach((id) => $(id).addEventListener('change', () => vaSave({ [{ vaChat: 'chat', vaLang: 'lang', vaMode: 'night_mode', vaBrief: 'brief' }[id]]: $(id).value })));
   [['vaDay', 'vol_day', 'vaDayN'], ['vaNight', 'vol_night', 'vaNightN']].forEach(([id, k, n]) => {
     $(id).addEventListener('input', () => { $(n).textContent = $(id).value; });

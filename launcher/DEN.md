@@ -265,6 +265,16 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   free speech allows only a few lines a minute; after a refusal it rests ten minutes and the TV's voice speaks
   meanwhile, at once. With Cloud, lines go sentence by sentence; with Gemini, one request per line. A long line's
   sound comes to Home through a pipe.
+- **Commands that follow the app you're in** (Fan Hub `Screen`): "search for xyz" searches the app in front (Netflix,
+  YouTube, Prime Video, Hotstar, Spotify; the app's own search where it takes one), and "play Stranger Things" plays
+  it there: in Netflix its title page straight away when Gemini's search finds it, else the app's search, and with
+  reading the screen allowed, the matching result picked. Outside an app, "play …" shows where it streams.
+- **Jarvis and the screen** (phone: Remote → Voice assistant → The screen; off unless switched on). Reading the
+  words the app in front gives screen readers (the den-tv helper), only when a command needs them: "select Stranger
+  Things", "play the second one" (in the selected row), "open My List", "what's on screen?". With **Pictures to
+  Gemini** on, a picture of the screen goes to Gemini when an app hides its words (Android 11 and later; apps playing
+  protected video come out black). **What can you see?** checks the app on the TV now: what it reveals, how much can
+  be picked, whether a picture works, with a small picture on the phone. Nothing read is kept.
 - **Screensavers** (`DenScenes`; phone: Tweak → Home → Screensaver; used by the system screensaver and Home's idle
   clock). Drawn in code from what the TV already has, no Gemini requests: **Glance board, with Jarvis** (the default:
   the reactor, time and date on one side; weather, air quality as a dial, markets, up next, new episodes, your list

@@ -55,7 +55,7 @@ final class Api {
             NEW_PHOTO = Uri.parse(L + "photos/new");
     private static final Set<String> PATHS = new HashSet<>(Arrays.asList("/api/remote", "/api/apps", "/api/app", "/api/launch",
             "/api/inputs", "/api/input", "/api/watchnow", "/api/override", "/api/photos", "/api/tv", "/api/speedtest", "/api/clean",
-            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic", "/api/watchlist"));
+            "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic", "/api/watchlist", "/api/screen"));
 
     private final Context ctx;
     private final PhoneServer server;
@@ -109,6 +109,11 @@ final class Api {
                 People.asking(Presence.personOf(ctx, token));   // a phone that belongs to someone asks as them
                 try { return Jarvis.ask(ctx, q.length() > 300 ? q.substring(0, 300) : q); }
                 finally { People.asking(null); }
+            }
+            case "/api/screen": {   // GET: the switches; {check: true}: what Jarvis can get from the app in front; {read, pictures}: the switches
+                if (in.optBoolean("check")) return Screen.check(ctx).put("settings", Screen.settings(ctx));
+                if (in.has("read") || in.has("pictures")) Screen.set(ctx, in);
+                return Screen.settings(ctx).put("ok", true);
             }
             case "/api/watchlist": {
                 People.asking(Presence.personOf(ctx, token));

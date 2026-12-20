@@ -239,6 +239,12 @@ final class Jarvis {
 
     static JSONObject listAndPeople(String t) throws JSONException {
         Matcher m;
+        // The screen: what's on it, and picking things on it.
+        if (t.matches("(what'?s|what is) on (the )?(screen|tv)( now)?|what (can|do) you see|read (the |my )?screen|screen (pe|par) kya hai|describe (the )?screen"))
+            return act("screen");
+        if ((m = Pattern.compile("^(select|choose|pick|click( on)?|open|play|go to|watch) (the )?((first|second|third|fourth|fifth|sixth|last|pehla|pehli|dusra|doosra|dusri|teesra)|(number )?\\d(st|nd|rd|th)?)( one| item| result| video| show| movie| episode)?$").matcher(t)).find())
+            return act("select").put("q", m.group(4));
+        if ((m = Pattern.compile("^(select|choose|pick|click( on)?)\\s+(.+)$").matcher(t)).find()) return act("select").put("q", m.group(3));
         String list = "(my |the |our )?(watch ?list|list)";
         if ((m = Pattern.compile("^(add|put|save) (.+?) (to|on|in) " + list + "$").matcher(t)).find()) return act("list_add").put("q", m.group(2));
         if ((m = Pattern.compile("^(add|save) (it|this|that) to " + list + "$").matcher(t)).find()) return act("list_add").put("q", "this");
@@ -303,7 +309,9 @@ final class Jarvis {
                 + "{\"do\":\"match\"} (puts the live match on), {\"do\":\"whats_on\"}, {\"do\":\"find\",\"q\":title} (where a film or show streams), "
                 + "{\"do\":\"suggest\",\"mood\":word} (what to watch), {\"do\":\"brief\"} (today's brief), {\"do\":\"history\",\"when\":\" last night\"}, {\"do\":\"resay\"}, "
                 + "{\"do\":\"list_add\",\"q\":title or \"this\"} (add to the watchlist), {\"do\":\"list_remove\",\"q\":title}, {\"do\":\"list_show\"}, "
-                + "{\"do\":\"person\",\"name\":name} (who's watching now), {\"do\":\"who\"}. "
+                + "{\"do\":\"person\",\"name\":name} (who's watching now), {\"do\":\"who\"}, "
+                + "{\"do\":\"play\",\"q\":title} (play a film, show, song or video in the app that's open, else where it streams), "
+                + "{\"do\":\"select\",\"q\":words on screen or \"second\"} (pick something on screen), {\"do\":\"screen\"} (say what's on screen). "
                 + "\"play this\" means key ok. No actions for small talk: just say something kind and brief. "
                 + "Never invent facts like live scores; use {\"do\":\"score\"} for those.\nApps: " + apps + "\nLooks: " + looks + "\nRequest: " + text;
     }
@@ -370,7 +378,8 @@ final class Jarvis {
                 case "suggest": out.put(act(d).put("mood", cut(x.optString("mood"), 40))); break;
                 case "history": out.put(act(d).put("when", cut(x.optString("when", " today"), 20))); break;
                 case "list_add": case "list_remove": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
-                case "list_show": case "who": out.put(act(d)); break;
+                case "list_show": case "who": case "screen": out.put(act(d)); break;
+                case "select": case "play": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
                 case "person": if (!x.optString("name").trim().isEmpty()) out.put(act(d).put("name", cut(x.optString("name"), 30))); break;
                 case "scroll": if (KEYS.subList(0, 4).contains(x.optString("dir"))) out.put(act(d).put("dir", x.optString("dir")).put("ms", clamp(x.optInt("ms", 700), 250, 2000))); break;
                 case "seek": out.put(act(d).put("dir", "back".equals(x.optString("dir")) ? "back" : "forward").put("seconds", clamp(x.optInt("seconds", 10), 5, 600))); break;
@@ -432,6 +441,9 @@ final class Jarvis {
             case "list_add": return "Added to the list";
             case "list_remove": return "Off the list";
             case "list_show": return "Your list";
+            case "screen": return "Reading the screen";
+            case "select": return "Selecting " + a.optString("q");
+            case "play": return "Playing " + a.optString("q");
             case "person": return "Watching: " + a.optString("name");
             case "last_app": return "Last app";
             case "match": return "The match";
@@ -489,7 +501,9 @@ final class Jarvis {
                 return new JSONObject().put("ok", false).put("error", "I know arrows, volume, open, search, play/pause, sleep, goodnight, score and time without a key. "
                         + "Add a Gemini key (TV → Keys and live data) for anything else.");
             }
-            try { plan = gemini(key, Store.geminiModel(ctx), text, name, appNames(ctx), lookNames(ctx)); }
+            String front = Helper.front() == null ? "" : Helper.front();
+            String inFront = front.isEmpty() || front.equals(HomeSetup.LAUNCHER) ? "Home" : labelOf(ctx, front);
+            try { plan = gemini(key, Store.geminiModel(ctx), text + "\n(App in front: " + inFront + ")", name, appNames(ctx), lookNames(ctx)); }
             catch (IOException | JSONException e) { done(ctx, "✗ Gemini didn't answer"); return new JSONObject().put("ok", false).put("error", "Gemini didn't answer: " + e.getMessage()); }
         }
         JSONArray did = new JSONArray();
@@ -581,9 +595,11 @@ final class Jarvis {
                     return i != null && Timers.open(ctx, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) ? "" : "no:Couldn't open it.";
                 }
                 ResolveInfo app = findApp(ctx, a.optString("app"));
-                if ((app == null || appScore(simple(a.optString("app")), simple(String.valueOf(app.loadLabel(ctx.getPackageManager()))), app.activityInfo.packageName) < 50)
-                        && a.optBoolean("or_search")) {   // "play arijit singh": not an app, so a search
-                    return run(ctx, new JSONObject().put("do", "search").put("q", a.optString("app")).put("where", "here"), hindi);
+                boolean notApp = app == null || appScore(simple(a.optString("app")), simple(String.valueOf(app.loadLabel(ctx.getPackageManager()))), app.activityInfo.packageName) < 50;
+                if (notApp && a.optBoolean("or_search")) return Screen.play(ctx, a.optString("app"), hindi);   // "play stranger things": in the app that's open
+                if (notApp && Screen.allowed(ctx) && Helper.on()) {   // "open my list": something on the screen, not an app
+                    String r = Screen.select(ctx, a.optString("app"), 0);
+                    if (!r.startsWith("no:")) return r;
                 }
                 if (app == null) return "no:" + (hindi ? a.optString("app") + " इस TV पर नहीं है।" : "I can't find " + a.optString("app") + " on this TV.");
                 Intent i = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(app.activityInfo.packageName);
@@ -594,12 +610,17 @@ final class Jarvis {
                 String where = a.optString("where", "tv"), q = a.optString("q");
                 if ("tv".equals(where) || "here".equals(where)) {   // in the app that's open, when it takes a search
                     String front = Helper.front() == null ? "" : Helper.front();
-                    where = front.contains("youtube") ? "youtube" : front.contains("netflix") ? "netflix" : front.contains("spotify") ? "spotify"
-                            : "here".equals(where) ? "youtube" : "tv";
+                    String inApp = Screen.app(front);
+                    where = inApp != null ? inApp : "here".equals(where) ? "youtube" : "tv";
                 }
                 if ("youtube".equals(where)) return Voice.search(ctx, q, "youtube") != null ? "" : "no:YouTube isn't on the TV.";
                 Intent deep = deepSearch(where, q);
                 if (deep != null && ctx.getPackageManager().resolveActivity(deep, 0) != null && Timers.open(ctx, deep)) return "";
+                String front = Helper.front() == null ? "" : Helper.front();
+                if (Screen.app(front) != null && where.equals(Screen.app(front))) {   // the open app's own search, where it takes one
+                    Intent own = new Intent(Intent.ACTION_SEARCH).setPackage(front).putExtra(android.app.SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (ctx.getPackageManager().resolveActivity(own, 0) != null && Timers.open(ctx, own)) return "";
+                }
                 return Voice.search(ctx, q, "tv") != null ? "" : "no:Nothing on the TV takes a search.";
             }
             case "look": {
@@ -671,6 +692,9 @@ final class Jarvis {
             }
             case "history": return "say:" + history(ctx, a.optString("when", " today"));
             case "list_add": return listAdd(ctx, a.optString("q"), hindi);
+            case "screen": return Screen.describe(ctx);
+            case "select": return Screen.select(ctx, a.optString("q"), 1500);
+            case "play": return Screen.play(ctx, a.optString("q"), hindi);
             case "list_remove": {
                 String gone = Watchlist.remove(ctx, a.optString("q"));
                 return gone.isEmpty() ? "no:" + a.optString("q") + " isn't on the list." : "say:" + (hindi ? gone + " लिस्ट से हटा दिया।" : "Taken " + gone + " off the list.");
