@@ -2829,6 +2829,149 @@
      "published": "2026-10-29T17:55:25Z"
     }
    }
+  },
+  {
+   "date": "2026-12-21",
+   "at": "2026-12-21T09:14:11Z",
+   "releases": {
+    "v2.4.0": {
+     "fanhub": 2,
+     "launcher": 1,
+     "version": 3,
+     "published": "2026-12-21T04:49:00Z"
+    },
+    "v2.3.0": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 4,
+     "published": "2026-12-21T04:02:19Z"
+    },
+    "v2.1.0": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 4,
+     "published": "2026-12-19T07:11:13Z"
+    },
+    "v2.0.4": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 5,
+     "published": "2026-12-17T05:30:42Z"
+    },
+    "v2.0.2": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 3,
+     "published": "2026-12-17T04:33:53Z"
+    },
+    "v2.0.1": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 3,
+     "published": "2026-12-17T03:59:35Z"
+    },
+    "v2.0.0": {
+     "fanhub": 6,
+     "launcher": 6,
+     "version": 2,
+     "published": "2026-12-17T03:36:38Z"
+    },
+    "V2.0.4": {
+     "fanhub": 1,
+     "launcher": 1,
+     "version": 2,
+     "published": "2026-12-18T15:16:45Z"
+    },
+    "v1.8.0": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 3,
+     "published": "2026-12-16T10:57:56Z"
+    },
+    "v1.7.5": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 2,
+     "published": "2026-12-16T09:05:59Z"
+    },
+    "v1.7.4": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 2,
+     "published": "2026-12-16T06:31:53Z"
+    },
+    "v1.7.2": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 2,
+     "published": "2026-12-16T05:48:28Z"
+    },
+    "v1.7.1": {
+     "fanhub": 2,
+     "launcher": 1,
+     "version": 2,
+     "published": "2026-12-16T04:59:24Z"
+    },
+    "v1.7.0": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 5,
+     "published": "2026-12-16T03:40:06Z"
+    },
+    "v1.6.1": {
+     "fanhub": 6,
+     "launcher": 3,
+     "version": 13,
+     "published": "2026-11-25T09:06:54Z"
+    },
+    "v1.6.0": {
+     "fanhub": 2,
+     "launcher": 1,
+     "version": 2,
+     "published": "2026-11-25T06:53:59Z"
+    },
+    "v1.5.1": {
+     "fanhub": 1,
+     "launcher": 2,
+     "version": 6,
+     "published": "2026-11-19T11:29:08Z"
+    },
+    "v1.4.1": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 32,
+     "published": "2026-10-31T18:10:20Z"
+    },
+    "v1.4.0": {
+     "fanhub": 2,
+     "launcher": 1,
+     "version": 5,
+     "published": "2026-10-30T06:21:03Z"
+    },
+    "v1.3.2": {
+     "fanhub": 2,
+     "launcher": 1,
+     "version": 4,
+     "published": "2026-10-30T05:26:35Z"
+    },
+    "v1.3.1": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 5,
+     "published": "2026-10-30T05:00:28Z"
+    },
+    "v1.2.0": {
+     "fanhub": 2,
+     "launcher": 2,
+     "version": 3,
+     "published": "2026-10-30T02:29:48Z"
+    },
+    "v1.0.1": {
+     "fanhub": 1,
+     "launcher": 2,
+     "published": "2026-10-29T17:55:25Z"
+    }
+   }
   }
  ]
 }
