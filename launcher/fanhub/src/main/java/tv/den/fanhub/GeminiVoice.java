@@ -97,7 +97,9 @@ final class GeminiVoice {
                 byte[] buf = new byte[32768];
                 int n;
                 while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 6_000_000) throw new IOException("too long"); }
-                return new JSONObject(b.toString("UTF-8"));
+                JSONObject answer = new JSONObject(b.toString("UTF-8"));
+                GeminiUse.used(url, null, answer);
+                return answer;
             }
         } finally {
             c.disconnect();

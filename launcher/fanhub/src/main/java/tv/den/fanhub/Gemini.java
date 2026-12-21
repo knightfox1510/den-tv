@@ -296,7 +296,9 @@ final class Gemini {
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 1_000_000) throw new IOException("Gemini's answer was too large"); }
-                return new JSONObject(b.toString("UTF-8"));
+                JSONObject answer = new JSONObject(b.toString("UTF-8"));
+                GeminiUse.used(url, body, answer);   // its tokens, for the cost widget
+                return answer;
             }
         } finally {
             c.disconnect();

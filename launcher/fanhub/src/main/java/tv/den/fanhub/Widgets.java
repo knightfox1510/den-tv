@@ -45,7 +45,7 @@ final class Widgets {
     private static final String PREFS = "widgets";
     static final int MAX = 8;
     static final List<String> KINDS = java.util.Arrays.asList("markets", "crypto", "fixtures", "f1", "weather", "air", "clocks", "countdown",
-            "calendar", "headlines", "onthisday", "note");
+            "calendar", "headlines", "onthisday", "note", "gemini");
     private static final long MIN = 60_000L;
     /** Google Calendar's public holiday calendars, by country. */
     static final String[][] HOLIDAYS = {{"in", "India", "en.indian"}, {"us", "USA", "en.usa"}, {"gb", "UK", "en.uk"}, {"au", "Australia", "en.australian"},
@@ -120,7 +120,7 @@ final class Widgets {
                 return w.put("sport", sport).put("league", sport.equals("cricket") ? "" : league).put("team", team).put("name", name);
             }
             case "f1": return w;
-            case "onthisday": return w;
+            case "onthisday": case "gemini": return w;
             case "weather":
             case "air": {
                 double lat = in.optDouble("lat", Double.NaN), lon = in.optDouble("lon", Double.NaN);
@@ -645,6 +645,7 @@ final class Widgets {
             case "calendar": return w.optString("label").toUpperCase(Locale.ROOT);
             case "headlines": return w.optString("topic").toUpperCase(Locale.ROOT);
             case "onthisday": return "ON THIS DAY";
+            case "gemini": return "GEMINI COSTS";
             default: return "NOTE";
         }
     }
@@ -674,6 +675,7 @@ final class Widgets {
                 break;
             }
             case "note": out.add(w.optString("text")); break;
+            case "gemini": out.addAll(GeminiUse.lines()); break;   // worked out on the TV, from what was used
             case "calendar": {
                 // The coming events are kept as fetched; how they read is worked out now, so "Tomorrow" stays right.
                 try { out.addAll(upcoming(new JSONArray(prefs(ctx).getString("data:" + w.optString("id"), "[]")), now, ZoneId.systemDefault())); }

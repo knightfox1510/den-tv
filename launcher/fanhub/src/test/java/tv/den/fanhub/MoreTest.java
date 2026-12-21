@@ -100,4 +100,20 @@ public class MoreTest {
         assertEquals(2, Party.state().getJSONArray("queue").length());
         Party.stop();
     }
+
+    @Test public void geminiCosts() throws Exception {
+        GeminiUse.init(RuntimeEnvironment.getApplication());
+        assertEquals("gemini-2.5-flash-lite", GeminiUse.model("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"));
+        JSONObject answer = new JSONObject().put("usageMetadata", new JSONObject().put("promptTokenCount", 1_000_000).put("candidatesTokenCount", 500_000).put("thoughtsTokenCount", 500_000));
+        assertEquals(0.10 + 0.40, GeminiUse.cost("gemini-flash-lite-latest", answer), 1e-9);
+        assertEquals(0.30 + 2.50, GeminiUse.cost("gemini-2.5-flash", answer), 1e-9);
+        assertEquals(0.50 + 10.0, GeminiUse.cost("gemini-2.5-flash-preview-tts", answer), 1e-9);
+        GeminiUse.used("https://x/models/gemini-2.5-flash:generateContent", "{\"tools\":[{\"google_search\":{}}]}",
+                new JSONObject().put("usageMetadata", new JSONObject().put("promptTokenCount", 2000).put("candidatesTokenCount", 400)));
+        JSONObject c = GeminiUse.costs();
+        assertTrue(c.getDouble("month") > 0);
+        assertEquals(0.0, c.getDouble("charged"), 0);   // the free tier
+        assertEquals(1, c.getInt("searches"));
+        assertTrue(GeminiUse.lines().get(1).contains("if billed"));
+    }
 }

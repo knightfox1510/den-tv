@@ -42,6 +42,7 @@ final class CloudVoice {
     /** 16-bit mono PCM at 24 kHz. */
     static byte[] speak(String key, String text, String voice, String lang) throws IOException, JSONException {
         JSONObject r = post(API + "text:synthesize?key=" + URLEncoder.encode(key, "UTF-8"), body(text, voice, lang));
+        GeminiUse.cloud(text.length());
         String audio = r.optString("audioContent");
         if (audio.isEmpty()) throw new IOException("Text-to-Speech sent no audio");
         return pcm(Base64.decode(audio, Base64.DEFAULT));

@@ -285,6 +285,11 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   said, and shown on the phone with the link to open; a picture to Gemini when the app hides it and pictures are on).
 - **Jarvis respects mute**: with the TV muted (or at volume 0), Jarvis never unmutes it. Its lines show on Home as a
   caption ("🔇 …") instead, and a reply shows on the phone that asked; only the phone's "Hear it" test plays.
+- **Gemini costs** (`GeminiUse`; phone: TV → Gemini costs; a Home widget, "Gemini costs"): every Gemini answer's
+  tokens priced at Google's rates for its model (Flash-Lite, Flash, Pro, speech, images), searches past 1,500 a day,
+  and Google Cloud's voices past a million characters a month; today, this month and the last two weeks, in rupees
+  (the rate is set on the phone). On the free tier nothing is charged: it shows ₹0 and what it would be if billed.
+  An estimate; Google's bill is the real figure.
 - **Routines** (`Routines`; phone: Remote → Routines): a name you say and the commands it runs in turn. Starts with
   "movie night" (volume 12, open Netflix) and "I'm done" (goodnight) until you change them.
 - **About what's playing** (reading the screen allowed): "who's that?" / "who's in this?" (the cast and who they play),

@@ -287,7 +287,8 @@
         <optgroup label="Sport"><option value="fixtures">A team's fixtures and results</option><option value="f1">Formula 1: the next race</option></optgroup>
         <optgroup label="Around you"><option value="weather">Weather now</option><option value="air">Air quality</option><option value="clocks">World clocks</option></optgroup>
         <optgroup label="Days"><option value="countdown">Countdown, or a birthday every year</option><option value="calendar">Holidays, or your own calendar</option></optgroup>
-        <optgroup label="Reading"><option value="headlines">Headlines on a topic</option><option value="onthisday">On this day in history</option><option value="note">A note</option></optgroup></select>
+        <optgroup label="Reading"><option value="headlines">Headlines on a topic</option><option value="onthisday">On this day in history</option><option value="note">A note</option></optgroup>
+        <optgroup label="This TV"><option value="gemini">Gemini costs (today and this month)</option></optgroup></select>
       <div id="ywForm"></div>
       <label for="ywWhere">Show it on</label><select id="ywWhere"><option value="both">Home and the Fan Hub</option><option value="home">Home</option><option value="hub">The Fan Hub</option></select>
       <button id="ywAdd">Add the widget</button><div id="ywMsg" class="msg" role="status"></div>
@@ -494,6 +495,14 @@
       <div class="row"><div><label for="qFrom">From</label><input type="time" id="qFrom"></div><div><label for="qTo">To</label><input type="time" id="qTo"></div></div>
       <label for="qCap">Volume cap: <span id="qCapV"></span>%</label><input type="range" id="qCap" min="5" max="100" step="5" style="width:100%">
       <button id="saveQuiet">Save</button><div id="quietMsg" class="msg" role="status"></div>
+    </div></details>
+    <details class="card" id="costCard"><summary><span><b>Gemini costs</b><small id="costSum">What Gemini would cost</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">Worked out on the TV from the tokens each answer used, at Google's prices (ai.google.dev/pricing): searches past 1,500 a day and Google Cloud's voices past a million characters a month included. On the free tier nothing is charged. An estimate: Google's bill is the real figure.</p>
+      <div class="stat"><div><b id="costToday">–</b><span>today</span></div><div><b id="costMonth">–</b><span>this month</span></div><div><b id="costAsks">–</b><span>asks this month</span></div></div>
+      <div id="costDays" class="bars"></div>
+      <div class="row"><div style="flex:1"><label for="costPlan">Your Gemini plan</label><select id="costPlan"><option value="free">Free tier (nothing charged)</option><option value="paid">Paid (billing on)</option></select></div>
+        <div style="flex:1"><label for="costRate">Rupees to the dollar</label><input id="costRate" type="number" min="50" max="200" step="0.5"></div></div>
+      <p class="hint">Add it to Home as a widget: Tweak → Widgets on Home → Gemini costs.</p>
     </div></details>
     <details class="card" id="weekCard"><summary><span><b>This week</b><small id="weekSum">Hours per app and person</small></span></summary><div class="in">
       <div id="weekDays" class="bars"></div><label>By app</label><div id="weekApps" class="bars"></div><label>By person</label><div id="weekPeople" class="bars"></div>
@@ -1013,6 +1022,8 @@
       const box = f.querySelector('input'); YW_TEAMS.forEach((t) => pre.appendChild(chip(t, false, () => { box.value = t; box.nextSibling.click(); })));
     } else if (kind === 'f1') {
       f.appendChild(el('small', 'hint', 'The next Grand Prix and when it starts, in your time.'));
+    } else if (kind === 'gemini') {
+      f.appendChild(el('small', 'hint', 'What Gemini (and Google Cloud\'s voices) cost today and this month, worked out from what the TV used. On the free tier it\'s ₹0; the widget shows what it would be if billed. Set your plan under TV → Gemini costs.'));
     } else if (kind === 'onthisday') {
       f.appendChild(el('small', 'hint', 'Three things that happened on today\'s date, from Wikipedia. New every day.'));
     } else if (kind === 'calendar') {
@@ -1045,7 +1056,7 @@
   }
   async function loadWidgets(r) {
     r = r || (await api('/api/widgets')).json; const box = $('ywList'); box.innerHTML = '';
-    const KIND = { markets: 'Markets', crypto: 'Crypto', fixtures: 'Fixtures', f1: 'Formula 1', weather: 'Weather', air: 'Air quality', clocks: 'World clocks', countdown: 'Countdown', calendar: 'Calendar', headlines: 'Headlines', onthisday: 'On this day', note: 'Note' };
+    const KIND = { markets: 'Markets', crypto: 'Crypto', fixtures: 'Fixtures', f1: 'Formula 1', weather: 'Weather', air: 'Air quality', clocks: 'World clocks', countdown: 'Countdown', calendar: 'Calendar', headlines: 'Headlines', onthisday: 'On this day', note: 'Note', gemini: 'Gemini costs' };
     const FETCHED = ['markets', 'crypto', 'fixtures', 'f1', 'weather', 'air', 'calendar', 'headlines', 'onthisday'];
     const WHERE = { both: 'Home and Fan Hub', home: 'Home', hub: 'Fan Hub' };
     (r.widgets || []).forEach((w) => {
@@ -1552,6 +1563,15 @@
       b.onclick = () => { const k = new Set(f.kids || []); if (on) k.delete(p.id); else k.add(p.id); loadFamily({ kids: [...k] }); }; box.appendChild(b); }); }
   $('famOn').addEventListener('change', () => loadFamily({ on: $('famOn').checked }));
   $('famCard').addEventListener('toggle', () => { if ($('famCard').open) loadFamily(); });
+  async function loadCosts(body) { const c = (await api('/api/costs', body)).json;
+    $('costToday').textContent = '₹' + c.today; $('costMonth').textContent = '₹' + c.month; $('costAsks').textContent = c.requests;
+    $('costSum').textContent = c.plan === 'paid' ? '₹' + c.month + ' this month' : '₹0 on the free tier · ₹' + c.month + ' if billed';
+    $('costPlan').value = c.plan; $('costRate').value = c.rate;
+    const box = $('costDays'); box.innerHTML = ''; const top = Math.max(0.01, ...(c.days || []).map((d) => d.inr));
+    (c.days || []).forEach((d) => { const r = el('div'); r.appendChild(el('span', null, d.day)); const i = el('i'); i.style.width = Math.max(2, d.inr / top * 100) + '%'; r.appendChild(i); r.appendChild(el('span', null, '₹' + d.inr)); box.appendChild(r); }); }
+  $('costCard').addEventListener('toggle', () => { if ($('costCard').open) loadCosts(); });
+  $('costPlan').addEventListener('change', () => loadCosts({ plan: $('costPlan').value }));
+  $('costRate').addEventListener('change', () => loadCosts({ inr: +$('costRate').value }));
   $('weekCard').addEventListener('toggle', () => { if ($('weekCard').open) loadWeek(); });
   $('svOn').addEventListener('change', async () => { const r = (await api('/api/smartvol', { on: $('svOn').checked })).json;
     say($('svMsg'), r.on ? (r.works ? 'On.' : 'This TV doesn\'t let apps change its sound, so it can\'t work here.') : 'Off.', r.on && !r.works); });
