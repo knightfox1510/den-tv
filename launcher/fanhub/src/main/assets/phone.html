@@ -346,7 +346,26 @@
       <button data-rc="volume_down" class="big" aria-label="Volume down">−</button><button data-rc="mute">Mute</button><button data-rc="volume_up" class="big" aria-label="Volume up">+</button>
       <button data-rc="previous" aria-label="Previous">⏮</button><button data-rc="play_pause" class="big" aria-label="Play or pause">⏯</button><button data-rc="next" aria-label="Next">⏭</button>
     </div>
+    <div id="tpad" role="application" aria-label="Touchpad: swipe to move, tap for OK, two fingers for Back" style="margin:12px 0;height:180px;border-radius:18px;border:1px dashed var(--line,#2a3442);display:flex;align-items:center;justify-content:center;color:var(--dim,#93a1b3);font-size:14px;touch-action:none;user-select:none">Touchpad · swipe to move · tap for OK · two fingers: Back</div>
     <div id="rcMsg" class="msg" role="status"></div>
+    <details class="card" id="inboxCard"><summary><span><b>From Jarvis</b><small id="inboxSum">Things sent to this phone</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">Say "send that to my phone", "send the brief to my phone" or "help me sign in", and it lands here.</p>
+      <div id="inboxList"></div><button id="inboxClear" class="ghost">Clear</button>
+    </div></details>
+    <details class="card"><summary><span><b>Play a link on the TV</b><small>YouTube, Netflix, Prime, Spotify…</small></span></summary><div class="in">
+      <div class="row"><input id="castUrl" type="url" placeholder="Paste a link" style="flex:3"><button id="castGo" style="margin:0;flex:none;width:auto">Play</button></div>
+      <div id="castMsg" class="msg" role="status"></div>
+    </div></details>
+    <details class="card" id="routCard"><summary><span><b>Routines</b><small id="routSum">Say a name, Jarvis does the steps</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">A name to say, and the commands it runs one after another, one per line: "volume 12", "open Netflix", "sleep in 2 hours", "dim the voice"…</p>
+      <div id="routList"></div><button id="routAdd" class="ghost">Add a routine</button><button id="routSave">Save routines</button>
+      <div id="routMsg" class="msg" role="status"></div>
+    </div></details>
+    <details class="card" id="partyCard"><summary><span><b>Party mode</b><small id="partySum">Guests add songs from their phones</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">A code on the TV that guests on your Wi-Fi scan to add YouTube songs, without pairing. Ends when the TV sleeps.</p>
+      <div class="row"><button id="partyOn">Start the party</button><button id="partyOff" class="ghost">End it</button><button id="partyNext" class="ghost">Next song</button></div>
+      <p id="partyLink" class="hint"></p><ol id="partyQ"></ol>
+    </div></details>
     <h2>Search by voice</h2>
     <p id="vsHint">Tap the box, then the mic on your phone's keyboard, and say what you want to watch.</p>
     <div class="row"><input id="vsBox" type="search" enterkeyhint="search" placeholder="Say or type what to find" style="flex:3"><button id="vsMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak">🎤</button></div>
@@ -394,6 +413,8 @@
       <div class="row"><div style="flex:1"><label for="vaFrom">Night from</label><input id="vaFrom" type="time"></div><div style="flex:1"><label for="vaTo">to</label><input id="vaTo" type="time"></div></div>
       <label for="vaBrief">Brief (said on the first wake of the morning or evening: weather, air, today's matches, birthdays)</label>
       <select id="vaBrief"><option value="both">Morning and evening</option><option value="morning">Morning only</option><option value="evening">Evening only</option><option value="off">Off</option></select>
+      <label class="toggle"><span>The brief in Gemini's own voice<small>Its most natural voice for the morning and evening brief only (uses a Gemini request)</small></span><input type="checkbox" id="vaHd"></label>
+      <label class="toggle"><span>Learn my habits<small>Offers the app you usually open around this time; say yes once and it opens it itself next time</small></span><input type="checkbox" id="vaHabits"></label>
       <label for="vaMode">At night</label><select id="vaMode"><option value="quiet">Speak at the night volume</option><option value="silent">Stay silent (answers to "Ask" only)</option></select>
       <p id="vaFixed" class="hint" hidden>This TV's volume is fixed (a soundbar or receiver sets it), so the voice speaks at whatever the TV is at.</p>
       <div class="row"><button id="vaTest" class="ghost">Hear it</button><button id="vaGn" class="ghost">Goodnight now</button></div>
@@ -473,6 +494,18 @@
       <div class="row"><div><label for="qFrom">From</label><input type="time" id="qFrom"></div><div><label for="qTo">To</label><input type="time" id="qTo"></div></div>
       <label for="qCap">Volume cap: <span id="qCapV"></span>%</label><input type="range" id="qCap" min="5" max="100" step="5" style="width:100%">
       <button id="saveQuiet">Save</button><div id="quietMsg" class="msg" role="status"></div>
+    </div></details>
+    <details class="card" id="weekCard"><summary><span><b>This week</b><small id="weekSum">Hours per app and person</small></span></summary><div class="in">
+      <div id="weekDays" class="bars"></div><label>By app</label><div id="weekApps" class="bars"></div><label>By person</label><div id="weekPeople" class="bars"></div>
+    </div></details>
+    <details class="card" id="famCard"><summary><span><b>Family-safe</b><small id="famSum">For children watching</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">While someone marked here is watching, Jarvis won't play or find titles rated for adults, and (with "Let Jarvis read the screen" on) a page showing an adult rating goes Back. "How much time is left?" answers from the kids timer.</p>
+      <label class="toggle"><span>Family-safe on</span><input type="checkbox" id="famOn"></label>
+      <label>Children</label><div id="famKids" class="chips"></div><div id="famMsg" class="msg" role="status"></div>
+    </div></details>
+    <details class="card"><summary><span><b>Smart volume</b><small id="svSum">Even out loud and quiet</small></span></summary><div class="in">
+      <p class="hint" style="margin-top:0">Loud ads and explosions come down, quiet dialogue comes up, on everything the TV plays. Some TVs don't let apps do this; it says so if yours doesn't. Night-time limits are under Quiet hours.</p>
+      <label class="toggle"><span>Smart volume on</span><input type="checkbox" id="svOn"></label><div id="svMsg" class="msg" role="status"></div>
     </div></details>
     <details class="card"><summary><span><b>Paired phones</b><small id="phSum"></small></span></summary><div class="in">
       <div id="phones"></div>
@@ -1227,7 +1260,7 @@
   $('vcCard').addEventListener('toggle', () => { if ($('vcCard').open) voiceCheck(); });
   $('vcAgain').addEventListener('click', voiceCheck);
   // Ask your TV: a sentence (typed, or said into the keyboard's mic) becomes actions; the TV says the answer.
-  const ASK = ['What should I watch?', 'Play Stranger Things', 'Play the second one', "What's on screen?", "What's this?", 'Skip intro', 'English subtitles', 'Continue The Bear', 'Remember this', 'Help me sign in', 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
+  const ASK = ['What should I watch?', 'Play Stranger Things', 'Play the second one', "What's on screen?", "What's this?", "Who's that?", 'What song is this?', "Who's batting?", 'Movie night', 'Party mode', "How's the TV?", 'Send that to my phone', 'Skip intro', 'English subtitles', 'Continue The Bear', 'Remember this', 'Help me sign in', 'Find The Bear', 'Add this to my list', "What's on my list?", 'Brief me', 'Keep scrolling right', 'Stop', 'Play this', 'Go back to home', 'Skip 30 seconds', 'Volume 10', 'Put the match on', 'What did I watch last night?', 'Again', 'Goodnight'];
   ASK.forEach((q) => { const b = el('button', 'chip', q); b.type = 'button'; b.onclick = () => { $('askBox').value = q; ask(); }; $('askChips').appendChild(b); });
   async function ask() {
     const text = $('askBox').value.trim();
@@ -1244,6 +1277,7 @@
       if (r.link) { const a = el('a', null, 'Open ' + r.link.replace(/^https?:\/\//, '')); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }
     }
     $('askBox').value = '';
+    loadInbox();
   }
   $('askGo').addEventListener('click', ask);
   $('askBox').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ask(); } });
@@ -1271,7 +1305,8 @@
     const max = parseInt(r.max_volume || '15', 10);
     ['vaDay', 'vaNight'].forEach((id) => { $(id).max = max; });
     $('vaDay').value = r.vol_day; $('vaNight').value = r.vol_night; $('vaDayN').textContent = r.vol_day; $('vaNightN').textContent = r.vol_night;
-    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet'; $('vaBrief').value = r.brief || 'both'; loadScreen();
+    $('vaFrom').value = r.night_from || '23:00'; $('vaTo').value = r.night_to || '07:00'; $('vaMode').value = r.night_mode || 'quiet'; $('vaBrief').value = r.brief || 'both'; $('vaHd').checked = r.brief_hd === '1'; loadScreen();
+    api('/api/habits').then((h) => { $('vaHabits').checked = !!h.json.on; });
     $('vaFixed').hidden = r.fixed_volume !== '1';
     $('vaSum').textContent = r.on === '1' ? (r.name || 'On') + ' · ' + r.chat + (r.night_now === '1' ? ' · night' : '') : 'Off';
     try { vaPeople = JSON.parse(r.people_json || '{}'); } catch (e) { vaPeople = {}; }
@@ -1460,8 +1495,70 @@
   $('npMute').addEventListener('click', async () => { await api('/api/remote', { action: 'mute' }); loadNow(); });
   document.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => setTimeout(loadNow, 400)));
   setInterval(() => { if (tab === 'remote' && !document.hidden) loadNow(); }, 5000);
+  // ---- Touchpad: swipes move, a tap is OK, two fingers go Back ----
+  { const tp = $('tpad'); let x0 = 0, y0 = 0, two = false, moved = false;
+    const go = (a) => api('/api/remote', { action: a }).then((r) => { if (!r.json.ok) say($('rcMsg'), r.json.error || 'Couldn\'t.', true); });
+    tp.addEventListener('touchstart', (e) => { two = e.touches.length > 1; moved = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    tp.addEventListener('touchmove', (e) => { const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 45) { moved = true; go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+    tp.addEventListener('touchend', () => { if (two) go('back'); else if (!moved) go('ok'); two = false; });
+    tp.addEventListener('click', (e) => { if (e.pointerType === 'mouse') go('ok'); }); }
+  // ---- From Jarvis (the inbox) ----
+  async function loadInbox(clear) {
+    const r = (await api('/api/inbox', clear ? { clear: true } : undefined)).json, box = $('inboxList'); box.innerHTML = '';
+    const items = (r.items || []).slice().reverse(); $('inboxSum').textContent = items.length ? items.length + ' from Jarvis' : 'Things sent to this phone';
+    if (items.length) $('inboxCard').open = true;
+    items.forEach((x) => { const d = el('div', 'toggle'); const sp = el('span', null, x.text); sp.appendChild(el('small', null, new Date(x.at).toLocaleString()));
+      d.appendChild(sp); if (x.link) { const a = el('a', null, 'Open'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; d.appendChild(a); } box.appendChild(d); });
+  }
+  $('inboxClear').addEventListener('click', () => loadInbox(true));
+  // ---- Play a link ----
+  $('castGo').addEventListener('click', async () => { const r = await api('/api/cast', { url: $('castUrl').value.trim() }); say($('castMsg'), r.json.ok ? 'Playing on the TV.' : (r.json.error || 'Couldn\'t.'), !r.json.ok); if (r.json.ok) $('castUrl').value = ''; });
+  // ---- Routines ----
+  let ROUT = [];
+  function drawRoutines() {
+    const box = $('routList'); box.innerHTML = ''; $('routSum').textContent = ROUT.length ? ROUT.map((x) => x.name).join(' · ') : 'Say a name, Jarvis does the steps';
+    ROUT.forEach((x, i) => { const card = el('div', 'card'); card.style.margin = '10px 0';
+      const n = el('input'); n.value = x.name; n.placeholder = 'Name to say, e.g. movie night'; n.oninput = () => { x.name = n.value; };
+      const st = el('textarea'); st.rows = 3; st.value = (x.steps || []).join('\n'); st.placeholder = 'volume 12\nopen Netflix'; st.oninput = () => { x.steps = st.value.split('\n'); };
+      const sy = el('input'); sy.value = x.say || ''; sy.placeholder = 'What Jarvis says first (optional)'; sy.oninput = () => { x.say = sy.value; };
+      const rm = el('button', 'ghost', 'Remove'); rm.onclick = () => { ROUT.splice(i, 1); drawRoutines(); };
+      [n, st, sy, rm].forEach((e) => card.appendChild(e)); box.appendChild(card); });
+  }
+  async function loadRoutines() { ROUT = (await api('/api/routines')).json.routines || []; drawRoutines(); }
+  $('routAdd').addEventListener('click', () => { ROUT.push({ name: '', steps: [], say: '' }); drawRoutines(); });
+  $('routSave').addEventListener('click', async () => { const r = await api('/api/routines', { save: ROUT }); ROUT = r.json.routines || []; drawRoutines(); say($('routMsg'), 'Saved. Say a routine\'s name to run it.'); });
+  // ---- Party ----
+  async function loadParty(body) {
+    const r = (await api('/api/party', body)).json; $('partySum').textContent = r.on ? 'On · ' + (r.queue || []).length + ' waiting' : 'Guests add songs from their phones';
+    $('partyLink').textContent = r.on ? 'Guests open: ' + r.link.replace('http://', '') + (r.playing ? ' · now: ' + r.playing : '') : '';
+    const q = $('partyQ'); q.innerHTML = ''; (r.queue || []).forEach((x) => q.appendChild(el('li', null, x.title + (x.by ? ' · ' + x.by : ''))));
+  }
+  $('partyOn').addEventListener('click', () => loadParty({ on: true }));
+  $('partyOff').addEventListener('click', () => loadParty({ on: false }));
+  $('partyNext').addEventListener('click', () => loadParty({ next: true }));
+  $('partyCard').addEventListener('toggle', () => { if ($('partyCard').open) loadParty(); });
+  $('routCard').addEventListener('toggle', () => { if ($('routCard').open) loadRoutines(); });
+  // ---- This week, family-safe, smart volume ----
+  function bars(box, rows, colour) { box.innerHTML = ''; const top = Math.max(1, ...rows.map((r) => r[1]));
+    rows.forEach(([label, m]) => { const d = el('div'); d.appendChild(el('span', null, label)); const i = el('i'); i.style.width = Math.max(4, m / top * 100) + '%'; if (colour) i.style.background = colour; d.appendChild(i); d.appendChild(el('span', null, mins(m))); box.appendChild(d); }); }
+  async function loadWeek() { const w = (await api('/api/week')).json; $('weekSum').textContent = w.minutes ? mins(w.minutes) + ' in all' : 'Nothing yet';
+    bars($('weekDays'), (w.days || []).map((d) => [d.day, d.minutes])); bars($('weekApps'), (w.apps || []).slice(0, 8).map((a) => [a.label, a.minutes]));
+    bars($('weekPeople'), (w.people || []).map((p) => [p.name, p.minutes]), '#ff9ec4'); }
+  async function loadFamily(body) { const f = (await api('/api/family', body)).json; $('famOn').checked = !!f.on;
+    $('famSum').textContent = f.on ? (f.kids || []).length + ' marked' + (f.kidsTimer >= 0 ? ' · ' + f.kidsTimer + ' min left today' : '') : 'Off';
+    const box = $('famKids'); box.innerHTML = ''; (f.people || []).filter((p) => !p.private).forEach((p) => { const b = el('button', 'chip', p.name); b.type = 'button';
+      const on = (f.kids || []).includes(p.id); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = () => { const k = new Set(f.kids || []); if (on) k.delete(p.id); else k.add(p.id); loadFamily({ kids: [...k] }); }; box.appendChild(b); }); }
+  $('famOn').addEventListener('change', () => loadFamily({ on: $('famOn').checked }));
+  $('famCard').addEventListener('toggle', () => { if ($('famCard').open) loadFamily(); });
+  $('weekCard').addEventListener('toggle', () => { if ($('weekCard').open) loadWeek(); });
+  $('svOn').addEventListener('change', async () => { const r = (await api('/api/smartvol', { on: $('svOn').checked })).json;
+    say($('svMsg'), r.on ? (r.works ? 'On.' : 'This TV doesn\'t let apps change its sound, so it can\'t work here.') : 'Off.', r.on && !r.works); });
+  $('vaHd').addEventListener('change', () => vaSave({ brief_hd: $('vaHd').checked ? '1' : '0' }));
+  $('vaHabits').addEventListener('change', () => api('/api/habits', { on: $('vaHabits').checked }));
   async function loadRemote() {
-    loadNow();
+    loadNow(); loadInbox();
     const t = (await api('/api/timers')).json;
     const sc = $('sleepChips'); sc.innerHTML = '';
     [[0, 'Off'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [90, '1½ hours']].forEach(([m, label]) => {
@@ -1542,6 +1639,7 @@
   $('upInstall').addEventListener('click', async () => { showUpdates((await api('/api/update', { install: true })).json); say($('upMsg'), 'Installing on the TV. den-tv restarts by itself.'); });
   $('homeSetup').addEventListener('click', async () => { const r = (await api('/api/homesetup', {})).json; say($('homeMsg'), r.ok ? 'It is open on the TV.' : (r.error || 'Couldn\'t open it.'), !r.ok); });
   async function loadTv() {
+    api('/api/smartvol').then((r) => { $('svOn').checked = !!r.json.on; $('svSum').textContent = r.json.on ? (r.json.works ? 'On' : 'On, but this TV won\'t allow it') : 'Even out loud and quiet'; });
     const t = (await api('/api/tv')).json, n = t.network || {};
     $('netSum').textContent = n.type === 'Wi-Fi' ? 'Wi-Fi · ' + n.ghz + ' · ' + ['very weak', 'weak', 'fair', 'good', 'strong'][Math.max(0, Math.min(4, n.bars || 0))] + ' (' + n.rssi + ' dBm)' : (n.type || '');
     if (t.memory) { const used = t.memory.total - t.memory.free; $('memSum').textContent = mb(used) + ' used of ' + mb(t.memory.total); $('memBar').style.width = Math.round(used / t.memory.total * 100) + '%'; }

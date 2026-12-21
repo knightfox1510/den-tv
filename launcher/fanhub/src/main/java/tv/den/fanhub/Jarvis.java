@@ -239,6 +239,33 @@ final class Jarvis {
 
     static JSONObject listAndPeople(String t) throws JSONException {
         Matcher m;
+        // More Hindi for the everyday ones, so they work without Gemini too.
+        if (t.matches("home (pe|par) jao|ghar jao|home screen (pe|par) jao|home dikhao|home (pe|par) le chalo")) return act("key").put("key", "home").put("times", 1);
+        if (t.matches("subtitles? (chalu|on) karo|subtitles? lagao|english subtitles? (chalu karo|lagao)")) return act("subs").put("kind", "subtitles").put("lang", "english").put("on", true);
+        if (t.matches("subtitles? (band karo|hatao|off karo)")) return act("subs").put("kind", "subtitles").put("lang", "").put("on", false);
+        if (t.matches("intro (hatao|chhodo|skip karo)|ad (hatao|skip karo)")) return act("skip").put("what", t.startsWith("ad") ? "ad" : "intro");
+        // Playing now, the family, the match, the party, the phone, the TV itself.
+        if (t.matches("who'?s that( actor| actress| guy| man| woman| girl| boy)?|who is that( actor| actress| guy| man| woman| girl)?|who plays (him|her|this|that)|(the )?cast( of this)?|ye kaun hai"))
+            return act("cast");
+        if (t.matches("what song is (this|that|playing)|what'?s this song|which song is (this|playing)|(what'?s )?the song'?s name|name this song|ye kaunsa gaana hai|gaane ka naam( kya hai)?"))
+            return act("song");
+        if (t.matches("what did (he|she|they) (just )?say|i missed that( line)?|say that line again|what was that line|kya bola usne|usne kya kaha"))
+            return act("replay");
+        if (t.matches("how much time is left|how much (tv )?time (is )?left( today)?|time left|kitna time bacha( hai)?"))
+            return act("timeleft");
+        if ((m = Pattern.compile("^(turn |switch )?(on|off) (smart volume|night mode audio)$|^(even out|level) the (sound|volume)$|^(smart volume|night mode audio) (on|off)$").matcher(t)).find())
+            return act("smartvol").put("on", !(t.contains(" off") || t.startsWith("off")));
+        if (t.matches("who'?s (batting|bowling|winning|leading|on strike)( now)?|who is (batting|bowling|winning|leading)( now)?|what'?s the (run rate|required rate|required run rate|target|lead)|how many (runs|balls|overs|wickets) (are )?(left|needed|to go|remaining)|who scored( the goal)?|who got (him|out)|how did (he|they) get out|kaun batting kar raha hai|kitne run chahiye"))
+            return act("matchq").put("q", t);
+        if (t.matches("party mode( on)?|start (the )?party( mode)?|let'?s party|party shuru karo")) return act("party").put("on", true);
+        if (t.matches("party mode off|end the party|stop (the )?party( mode)?|party (khatam|band) karo")) return act("party").put("on", false);
+        if (t.matches("next song|skip (this |the )?song|play the next song|agla gaana")) return act("party_next");
+        if ((m = Pattern.compile("^(send|text|share) (that|this|it|the brief|what you said|the code) (to|on) my phone$|^say that on my phone$|^(phone pe|mere phone pe) bhejo$").matcher(t)).find())
+            return act("tophone").put("what", t.contains("brief") ? "brief" : "");
+        if (t.matches("how'?s the tv( doing)?|how is the tv( doing)?|tv health|is the tv (ok|okay|fine|alright)|check (on )?the tv|tv kaisa hai"))
+            return act("health");
+        if (t.matches("how much (tv )?did (i|we) watch this week|(my |the )?weekly report|this week'?s report|how much tv this week|is hafte kitna dekha"))
+            return act("week");
         // The screen: what's this, skipping, subtitles, resuming, signing in, remembering.
         if (t.matches("(what'?s|what is) (this|that)( (show|movie|film|series|one))?( about)?|tell me (more )?about (this|that)( one| show| movie)?|who'?s in (this|that)( one)?|is (this|that) (one )?(any )?good|(ye|yeh) kya hai|(is|iske) baare mein batao"))
             return act("about");
@@ -332,7 +359,10 @@ final class Jarvis {
                 + "{\"do\":\"select\",\"q\":words on screen or \"second\"} (pick something on screen), {\"do\":\"screen\"} (say what's on screen), "
                 + "{\"do\":\"about\"} (what the selected title is), {\"do\":\"skip\",\"what\":\"intro|recap|ad|\"} (press the player's Skip), "
                 + "{\"do\":\"subs\",\"kind\":\"subtitles|audio\",\"lang\":\"english\",\"on\":true}, {\"do\":\"resume\",\"q\":title} (continue a show), "
-                + "{\"do\":\"signin\"} (read the TV's sign-in code). "
+                + "{\"do\":\"signin\"} (read the TV's sign-in code), {\"do\":\"cast\"} (who's in what's playing), {\"do\":\"song\"} (what song is playing), "
+                + "{\"do\":\"replay\"} (missed a line: back 10 s with subtitles), {\"do\":\"timeleft\"} (kids timer), {\"do\":\"smartvol\",\"on\":true}, "
+                + "{\"do\":\"matchq\",\"q\":question} (a live match question: who's batting, run rate), {\"do\":\"party\",\"on\":true}, {\"do\":\"party_next\"}, "
+                + "{\"do\":\"tophone\",\"what\":\"\"|\"brief\"} (send to the phone), {\"do\":\"health\"} (how the TV is doing), {\"do\":\"week\"} (this week's watching). "
                 + "\"play this\" means key ok. No actions for small talk: just say something kind and brief. "
                 + "Never invent facts like live scores; use {\"do\":\"score\"} for those.\nApps: " + apps + "\nLooks: " + looks + "\nRequest: " + text;
     }
@@ -399,7 +429,11 @@ final class Jarvis {
                 case "suggest": out.put(act(d).put("mood", cut(x.optString("mood"), 40))); break;
                 case "history": out.put(act(d).put("when", cut(x.optString("when", " today"), 20))); break;
                 case "list_add": case "list_remove": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
-                case "list_show": case "who": case "screen": case "about": case "signin": out.put(act(d)); break;
+                case "list_show": case "who": case "screen": case "about": case "signin": case "cast": case "song": case "replay": case "timeleft":
+                case "party_next": case "health": case "week": out.put(act(d)); break;
+                case "smartvol": case "party": out.put(act(d).put("on", x.optBoolean("on", true))); break;
+                case "matchq": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 160))); break;
+                case "tophone": out.put(act(d).put("what", "brief".equals(x.optString("what")) ? "brief" : "")); break;
                 case "skip": out.put(act(d).put("what", cut(x.optString("what"), 20))); break;
                 case "subs": out.put(act(d).put("kind", "audio".equals(x.optString("kind")) ? "audio" : "subtitles").put("lang", cut(x.optString("lang"), 20)).put("on", x.optBoolean("on", true))); break;
                 case "resume": if (!x.optString("q").trim().isEmpty()) out.put(act(d).put("q", cut(x.optString("q"), 120))); break;
@@ -471,6 +505,17 @@ final class Jarvis {
             case "subs": return "audio".equals(a.optString("kind")) ? "Audio: " + a.optString("lang") : a.optBoolean("on", true) ? "Subtitles: " + a.optString("lang") : "Subtitles off";
             case "resume": return "Continuing " + a.optString("q");
             case "signin": return "Sign-in code";
+            case "cast": return "Who's in it";
+            case "song": return "What song";
+            case "replay": return "Back 10 s · subtitles";
+            case "timeleft": return "Time left";
+            case "smartvol": return a.optBoolean("on", true) ? "Smart volume on" : "Smart volume off";
+            case "matchq": return "The match";
+            case "party": return a.optBoolean("on", true) ? "Party mode" : "Party over";
+            case "party_next": return "Next song";
+            case "tophone": return "Sent to your phone";
+            case "health": return "TV health";
+            case "week": return "This week";
             case "select": return "Selecting " + a.optString("q");
             case "play": return "Playing " + a.optString("q");
             case "person": return "Watching: " + a.optString("name");
@@ -514,6 +559,16 @@ final class Jarvis {
     static JSONObject ask(Context ctx, String text) throws JSONException {
         heard(ctx, text);
         String name = voice(ctx).optString("name", "");
+        if (!Routines.running()) {   // a routine's name runs its steps (not from inside another routine)
+            JSONObject routine = Routines.match(Routines.all(ctx), clean(text, name));
+            if (routine != null) {
+                Memory.command(ctx, text);
+                String r = Routines.run(ctx, routine).substring(4);
+                done(ctx, "✓ " + routine.optString("name"));
+                if (!r.isEmpty()) { say(ctx, r, ""); Memory.said(ctx, r); }
+                return new JSONObject().put("ok", true).put("said", r).put("did", new JSONArray().put(new JSONObject().put("do", "routine").put("result", ""))).put("by", "routine");
+            }
+        }
         JSONObject plan = rules(text, name);
         // "again": the last command once more (not remembered itself, so "again" twice repeats it twice).
         JSONArray first = plan == null ? null : plan.optJSONArray("actions");
@@ -729,13 +784,41 @@ final class Jarvis {
             case "history": return "say:" + history(ctx, a.optString("when", " today"));
             case "list_add": return listAdd(ctx, a.optString("q"), hindi);
             case "screen": return Screen.describe(ctx);
+            case "cast": return Screen.cast(ctx);
+            case "song": return Screen.song(ctx);
+            case "replay": return Screen.replay(ctx);
+            case "timeleft": return Family.timeLeft(ctx);
+            case "smartvol": {
+                boolean on = a.optBoolean("on", true);
+                if (!SmartVolume.set(ctx, on)) return "no:This TV doesn't let apps even out its sound.";
+                return "say:" + (on ? "Smart volume on: loud bits come down, quiet ones come up." : "Smart volume off.");
+            }
+            case "matchq": return More.matchQuestion(ctx, a.optString("q"));
+            case "party": return a.optBoolean("on", true) ? Party.start(ctx) : Party.stop();
+            case "party_next": return Party.on() ? Party.next(ctx) : run(ctx, new JSONObject().put("do", "media").put("key", "next"), hindi);
+            case "tophone": {
+                String what = "brief".equals(a.optString("what")) ? Brief.make(ctx, System.currentTimeMillis()).optString("say") : Memory.lastSaid(ctx);
+                if (what.isEmpty()) return "no:There's nothing to send yet.";
+                More.send(ctx, what, "");
+                return "say:" + (hindi ? "फ़ोन पर भेज दिया।" : "Sent to your phone: open den-tv there.");
+            }
+            case "health": return "say:" + More.health(ctx).optString("say");
+            case "week": {
+                String line = More.weekLine(More.week(ctx, System.currentTimeMillis()));
+                return "say:" + (line.isEmpty() ? "Hardly any TV this week." : line);
+            }
             case "about": return Screen.about(ctx);
-            case "skip": return Screen.skip(ctx, a.optString("what"));
+            case "skip": {
+                String r = Screen.skip(ctx, a.optString("what"));
+                // A plain "skip" with no Skip button to press (or no reading the screen): the next track, as before.
+                return r.startsWith("no:") && a.optString("what").isEmpty() ? run(ctx, new JSONObject().put("do", "media").put("key", "next"), hindi) : r;
+            }
             case "subs": return Screen.subtitles(ctx, a.optString("kind", "subtitles"), a.optString("lang"), a.optBoolean("on", true));
             case "resume": return Screen.resume(ctx, a.optString("q"), hindi);
             case "signin": {
                 JSONObject r = Screen.signIn(ctx);
                 extra.set(r);
+                if (!r.optString("code").isEmpty()) More.send(ctx, "Sign-in code: " + r.optString("code"), r.optString("link"));
                 return r.has("no") ? "no:" + r.optString("no") : "say:" + r.optString("say");
             }
             case "select": return Screen.select(ctx, a.optString("q"), 1500);
@@ -860,6 +943,8 @@ final class Jarvis {
 
     /** Where a film or show streams (TMDB), as a panel on the TV with a button per service on this TV. */
     static String find(Context ctx, String q, boolean hindi) throws JSONException {
+        String grownUps = Family.check(ctx, q);
+        if (!grownUps.isEmpty()) return grownUps;
         JSONObject hit;
         java.util.List<String> services;
         String[] by = new String[1];
@@ -1231,7 +1316,7 @@ final class Jarvis {
 
     static boolean saveVoice(Context ctx, JSONObject in) {
         ContentValues v = new ContentValues();
-        for (String k : new String[]{"on", "name", "chat", "vol_day", "vol_night", "night_from", "night_to", "night_mode", "lang", "voice", "brief"}) {
+        for (String k : new String[]{"on", "name", "chat", "vol_day", "vol_night", "night_from", "night_to", "night_mode", "lang", "voice", "brief", "brief_hd"}) {
             if (!in.has(k)) continue;
             Object x = in.opt(k);
             v.put(k, x instanceof Boolean ? ((Boolean) x ? "1" : "0") : String.valueOf(x));
@@ -1297,6 +1382,7 @@ final class Jarvis {
         android.os.PowerManager pmgr = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pmgr != null && pmgr.isInteractive()) Memory.tick(ctx, Helper.front(), System.currentTimeMillis(), People.key(People.current(ctx)));
         try { Watchlist.check(ctx, System.currentTimeMillis(), false); Watchlist.sayNews(ctx); } catch (RuntimeException ignored) { }
+        try { Habits.tick(ctx, System.currentTimeMillis()); } catch (RuntimeException ignored) { }
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
         if (now - p.getLong("lines_at", 0) < 20 * 3600_000L) return;

@@ -21,6 +21,9 @@ import android.widget.TextView;
  */
 public final class MatchPromptActivity extends Activity {
     static final String EXTRA_TITLE = "title", EXTRA_LINE = "line", EXTRA_SPORT = "sport";
+    /** A habit's card (Habits): the app to open, and whether it opens by itself in ten seconds. */
+    static final String EXTRA_PKG = "pkg", EXTRA_AUTO = "auto";
+    private boolean decided;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -41,13 +44,25 @@ public final class MatchPromptActivity extends Activity {
         card.addView(text(getIntent().getStringExtra(EXTRA_LINE), 16, 0xccffffff, false));
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, Math.round(14 * dp), 0, 0);
-        Button watch = button("Watch now", true), later = button("Not now", false);
-        watch.setOnClickListener(v -> {
-            Intent i = Watch.appFor(this, getIntent().getStringExtra(EXTRA_SPORT));
-            if (i != null) Timers.open(this, i);
+        String pkg = getIntent().getStringExtra(EXTRA_PKG);
+        Button watch = button(pkg != null ? "Open" : "Watch now", true), later = button("Not now", false);
+        Runnable go = () -> {
+            if (decided) return;
+            decided = true;
+            if (pkg != null) {
+                Habits.yes(this, pkg);
+                Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+                if (i == null) i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i != null) Timers.open(this, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else {
+                Intent i = Watch.appFor(this, getIntent().getStringExtra(EXTRA_SPORT));
+                if (i != null) Timers.open(this, i);
+            }
             finish();
-        });
-        later.setOnClickListener(v -> finish());
+        };
+        watch.setOnClickListener(v -> go.run());
+        later.setOnClickListener(v -> { decided = true; if (pkg != null) Habits.no(this, pkg); finish(); });
+        if (pkg != null && getIntent().getBooleanExtra(EXTRA_AUTO, false)) watch.postDelayed(go, 10_000);
         row.addView(watch);
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gap.leftMargin = Math.round(12 * dp);

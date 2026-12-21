@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Welcome home: a look for phones every two minutes in the evening, and waking the screen when one comes home. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Smart volume: a compressor on the TV's whole output (SmartVolume), where the TV allows it. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -68,6 +70,14 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:screenOrientation="landscape" />
+
+        <!-- Party mode: the code guests scan, and the queue (PartyActivity). -->
+        <activity
+            android:name=".PartyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Jarvis's answer panel: Find anything, What should I watch (FindActivity). -->
         <activity

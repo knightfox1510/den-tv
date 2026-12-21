@@ -216,6 +216,8 @@ final class DenScenes extends View {
             default: glance(c, el, now); frame = 66;
         }
         c.restore();
+        // Nobody has touched the remote for an hour: dimmer, so a TV left on overnight isn't bright.
+        if (el > 3_600_000L) c.drawColor(DenReactor.a(Color.BLACK, Math.min(0.6f, (el - 3_600_000L) / 600_000f * 0.6f)));
         if (frozenAt < 0) postInvalidateDelayed(motion ? frame : 30_000);
     }
 

@@ -44,7 +44,8 @@ public final class PhoneService extends Service {
         super.onCreate();
         GeminiUse.init(this);
         PresenceAlarm.schedule(this);
-        Screen.startAutoSkip(this);   // looks for a Skip intro button only when that's switched on
+        Screen.startAutoSkip(this);
+        SmartVolume.apply(this);   // back on after a restart, when it was on   // looks for a Skip intro button only when that's switched on
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Phone app", NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, CHANNEL)

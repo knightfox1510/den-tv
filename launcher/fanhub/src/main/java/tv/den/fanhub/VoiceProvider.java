@@ -39,7 +39,13 @@ public final class VoiceProvider extends ContentProvider {
         if (!GeminiVoice.known(voice)) { out.putString("error", "unknown voice"); return out; }
         byte[] pcm = null;
         String cloud = Keys.key(getContext(), "tts");
-        if (!cloud.isEmpty()) {
+        String key0 = Store.geminiKey(getContext());
+        boolean hd = extras != null && extras.getBoolean("hd", false);
+        if (hd && !key0.isEmpty() && System.currentTimeMillis() >= restingUntil) {   // the brief in Gemini's own voice, when chosen
+            try { pcm = GeminiVoice.speak(key0, arg, voice, lang); }
+            catch (Exception e) { if (String.valueOf(e.getMessage()).contains("429")) restingUntil = System.currentTimeMillis() + 10 * 60_000L; }
+        }
+        if (pcm == null && !cloud.isEmpty()) {
             try { pcm = CloudVoice.speak(cloud, arg, voice, lang); }
             catch (Exception e) { out.putString("error", String.valueOf(e.getMessage())); }
         }

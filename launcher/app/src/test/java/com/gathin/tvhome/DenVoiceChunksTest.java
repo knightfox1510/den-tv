@@ -36,4 +36,19 @@ public class DenVoiceChunksTest {
         assertTrue(!DenQuiet.musicApp("com.google.android.youtube.tv"));
         assertTrue(!DenQuiet.musicApp(null));
     }
+
+    /** Muted (or at 0), Jarvis stays quiet and leaves the volume alone; it never unmutes the TV. */
+    @Test public void mutedStaysMuted() {
+        android.content.Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(android.content.Context.AUDIO_SERVICE);
+        DenVoice.prefs(ctx).edit().putBoolean(DenVoice.ON, true).apply();
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
+        assertTrue(DenVoice.muted(ctx));
+        DenVoice.say(ctx, "Welcome back.", "", "wake");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(0, am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+        assertEquals("Welcome back.", DenVoice.lastLine());
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 6, 0);
+        assertTrue(!DenVoice.muted(ctx));
+    }
 }

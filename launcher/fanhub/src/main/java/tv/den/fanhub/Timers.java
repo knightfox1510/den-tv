@@ -122,10 +122,25 @@ final class Timers {
         JSONObject last = json(prefs(ctx), "last");
         if (!prev.isEmpty() && !prev.equals(pkg)) try { last.put(prev, now); } catch (JSONException ignored) { }
         prefs(ctx).edit().putString("st_front", pkg).putString("last", last.toString()).apply();
+        Habits.opened(ctx, pkg, now);
         Store.worker().post(() -> tick(ctx));
     }
 
     // ---- the checks ----------------------------------------------------------------------------------------------
+
+    /** Minutes left today on the kids timer; -1 when it's off. */
+    static synchronized int kidsLeft(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        if (!p.getBoolean("kids_on", false)) return -1;
+        account(ctx, System.currentTimeMillis());
+        JSONArray apps;
+        try { apps = new JSONArray(p.getString("kids_apps", "[]")); } catch (JSONException e) { apps = new JSONArray(); }
+        JSONObject st;
+        try { st = new JSONObject(p.getString("st", "{}")); } catch (JSONException e) { st = new JSONObject(); }
+        long used = 0;
+        for (int i = 0; i < apps.length(); i++) used += st.optLong(apps.optString(i));
+        return (int) Math.max(0, p.getInt("kids_min", 60) - used / 60_000L);
+    }
 
     static synchronized void tick(Context ctx) {
         long now = System.currentTimeMillis();

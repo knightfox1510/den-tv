@@ -42,7 +42,7 @@ import java.util.Map;
 
 /**
  * The Fan Hub as a command centre: everything on it can be picked with the remote. Matches and episodes (OK puts it
- * on), your widgets (OK fetches them again), quick actions (ask Jarvis, looks, sleep timers, what to watch, my list, free up memory, speed up,
+ * on), your widgets (OK fetches them again), quick actions (ask Jarvis, looks, sleep timers, what to watch, my list, TV health, free up memory, speed up,
  * voice and mic tests, updates, Wi-Fi, pairing a phone) and the TV's health along the bottom. Laid out on a
  * 1920x1080 stage, scaled to the screen.
  */
@@ -122,7 +122,7 @@ final class CommandCentre {
                 {"Sleep in 30 min", "Then the TV switches off"}, {"Sleep in 60 min", "Then the TV switches off"},
                 {"Free up memory", "Close apps in the background"}, {"Speed up this TV", "Switch off background apps"},
                 {"What to watch?", "Ideas for right now"}, {"My list", "Watchlist and news"},
-                {"Updates", "Check, or install one waiting"}, {"Wi-Fi", "The TV's network settings"},
+                {"Updates", "Check, or install one waiting"}, {"TV health", "Heat, memory, storage, Wi-Fi"},
                 {"Pair a phone", "QR code and pairing code"}, {"Classic view", "The Fan Hub's dashboard"}};
         for (int i = 0; i < acts.length; i += 2) {
             LinearLayout pair = new LinearLayout(a);
@@ -259,7 +259,20 @@ final class CommandCentre {
                 });
                 break;
             }
-            case "Wi-Fi": open(new Intent(Settings.ACTION_WIFI_SETTINGS)); break;
+            case "TV health": {
+                try {
+                    org.json.JSONObject h = More.health(a);
+                    String[] bars = {"none", "weak", "fair", "good", "strong"};
+                    String body = "Temperature: " + h.optString("thermal") + "\nMemory: " + h.optLong("memFree") + " MB free of " + h.optLong("memTotal") + " MB"
+                            + (h.optBoolean("lowMemory") ? " (low)" : "") + "\nStorage: " + h.optDouble("storageFree") + " GB free of " + h.optDouble("storageTotal") + " GB"
+                            + "\nOn for: " + h.optDouble("up") + " hours\nWi-Fi signal: " + (h.optInt("wifi") < 0 ? "wired or off" : bars[Math.min(4, h.optInt("wifi"))])
+                            + "\nden-tv's Fan Hub uses: " + h.optLong("denMB") + " MB";
+                    new AlertDialog.Builder(a).setTitle("TV health").setMessage(body).setPositiveButton("OK", null)
+                            .setNeutralButton("Wi-Fi settings", (d, w) -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)))
+                            .setNegativeButton("Free up memory", (d, w) -> action("Free up memory")).show();
+                } catch (org.json.JSONException e) { toast("Couldn't read the TV's health."); }
+                break;
+            }
             case "Pair a phone": pair(); break;
             case "Classic view": host.showClassic(); break;
             default: break;

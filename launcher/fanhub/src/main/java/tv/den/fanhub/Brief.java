@@ -71,6 +71,10 @@ final class Brief {
             items.put(item(l[0], l[1]));
             say.append(' ').append(l[1].replace("·", ",").trim()).append(l[1].trim().endsWith(".") ? "" : ".");
         }
+        if (evening && cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {   // Sunday evening: the week's watching
+            String week = More.weekLine(More.week(ctx, now));
+            if (!week.isEmpty()) { items.put(item("THIS WEEK", week)); say.append(' ').append(week); }
+        }
         if (!evening) {
             String markets = first(lines, "MARKETS");
             if (!markets.isEmpty()) items.put(item("MARKETS", markets));

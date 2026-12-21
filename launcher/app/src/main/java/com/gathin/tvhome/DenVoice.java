@@ -38,6 +38,9 @@ final class DenVoice {
     static final String ON = "voice_on", NAME = "voice_name", CHAT = "voice_chat", VOL_DAY = "voice_vol_day", VOL_NIGHT = "voice_vol_night",
             NIGHT_FROM = "voice_night_from", NIGHT_TO = "voice_night_to", NIGHT_MODE = "voice_night_mode", LANG = "voice_lang",
             PEOPLE = "voice_people", LINES = "voice_lines", USED = "voice_used", VOICE = "voice_voice", BRIEF = "voice_brief";
+    /** The brief in Gemini's own voice (its best, most natural), even when Google Cloud's voices do the rest. */
+    static final String BRIEF_HD = "voice_brief_hd";
+    private static volatile boolean hdNext;
     static final List<String> CHATS = List.of("quiet", "balanced", "full");
     static final int DEFAULT_DAY = 12, DEFAULT_NIGHT = 5;
     private static final long WEEK = 7L * 24 * 3600_000;
@@ -135,8 +138,9 @@ final class DenVoice {
             String greeting = fill(pick(app, home ? "welcome" : cold ? "boot" : "wake"), app, "", 0);
             String brief = briefNow(app, home);   // the first wake of the morning or evening: the brief instead of the match line
             String line = greeting + (!brief.isEmpty() ? " " + brief : match.isEmpty() ? "" : " " + match);
-            prepare(app, line);
-            main.postAtTime(() -> say(app, line, "", "wake"), Math.max(SystemClock.uptimeMillis(), sayAt));
+            boolean hd = !brief.isEmpty() && prefs(app).getBoolean(BRIEF_HD, false);
+            if (!hd) prepare(app, line);
+            main.postAtTime(() -> { hdNext = hd; say(app, line, "", "wake"); }, Math.max(SystemClock.uptimeMillis(), sayAt));
         }).start();
     }
 
@@ -455,6 +459,13 @@ final class DenVoice {
         Context app = ctx.getApplicationContext();
         boolean asked = "reply".equals(kind) || "test".equals(kind);
         if (!asked && !on(app)) return;
+        // Muted (or turned right down) on purpose: Jarvis doesn't unmute the TV. The words show on Home instead, and
+        // a reply shows on the phone that asked; only the phone's "Hear it" test still plays.
+        if (!"test".equals(kind) && muted(app)) {
+            lastLine = text;
+            if (!asked) done("🔇 " + text);
+            return;
+        }
         if (!asked && nightNow(app) && "silent".equals(prefs(app).getString(NIGHT_MODE, "quiet"))) return;
         String lang = language == null || language.isEmpty() ? lang(app) : language;
         String want = voice != null && !voice.isEmpty() ? voice : prefs(app).getString(VOICE, "");
@@ -566,12 +577,14 @@ final class DenVoice {
             // Gemini's: the whole line in one go (it allows only a few a minute). Gemini resting after its limit, or
             // no key: the TV's own voice, at once.
             String engine = engine(app);
-            List<String> parts = "cloud".equals(engine) ? chunks(text) : List.of(text);
+            boolean hd = hdNext;
+            hdNext = false;
+            List<String> parts = "cloud".equals(engine) && !hd ? chunks(text) : List.of(text);
             List<java.util.concurrent.Future<byte[]>> sounds = new ArrayList<>();
             boolean cachedAll = true;
             for (String part : parts) cachedAll &= cacheFile(app, part, voice, lang).isFile();
             if (!cachedAll && !"cloud".equals(engine) && !"gemini".equals(engine)) parts = List.of(text);
-            else for (String part : parts) sounds.add(fetch(app, part, voice, lang));
+            else for (String part : parts) sounds.add(fetch(app, part, voice, lang, hd));
             int failedAt = sounds.isEmpty() ? 0 : play(app, sounds);
             List<String> said = parts;
             if (failedAt < 0) return;
@@ -631,8 +644,11 @@ final class DenVoice {
     private static final java.util.Map<String, java.util.concurrent.Future<byte[]>> making = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A part's sound: from the cache, from one already being made, or made now by the Fan Hub. Null inside when it can't. */
-    private static java.util.concurrent.Future<byte[]> fetch(Context app, String text, String voice, String lang) {
-        String k = voice + "|" + lang + "|" + text;
+    private static java.util.concurrent.Future<byte[]> fetch(Context app, String text, String voice, String lang) { return fetch(app, text, voice, lang, false); }
+
+    /** hd: Gemini's own voice first (the brief, when chosen), Google Cloud's after. */
+    private static java.util.concurrent.Future<byte[]> fetch(Context app, String text, String voice, String lang, boolean hd) {
+        String k = voice + "|" + lang + "|" + text + (hd ? "|hd" : "");
         return making.computeIfAbsent(k, kk -> fetchers.submit(() -> {
             try {
                 byte[] pcm = cached(app, text, voice, lang);
@@ -640,6 +656,7 @@ final class DenVoice {
                 Bundle extras = new Bundle();
                 extras.putString("voice", voice);
                 extras.putString("lang", lang);
+                if (hd) extras.putBoolean("hd", true);
                 Bundle r = app.getContentResolver().call(FANHUB_VOICE, "tts", text, extras);
                 if (r == null) return null;
                 if ("resting".equals(r.getString("error"))) { engine = "resting"; engineAt = SystemClock.uptimeMillis(); }
@@ -773,6 +790,14 @@ final class DenVoice {
     }
 
     /** Sets the TV to the voice's level for the line (keeping what it was), and ducks whatever is playing. */
+    /** The TV is muted, or its volume is at 0: someone wants quiet. */
+    static boolean muted(Context app) {
+        AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return false;
+        try { return am.isStreamMute(AudioManager.STREAM_MUSIC) || am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0; }
+        catch (RuntimeException e) { return false; }
+    }
+
     private static void volumeUp(Context app) {
         AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
         if (am == null) return;
@@ -781,7 +806,7 @@ final class DenVoice {
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build()).build();
             am.requestAudioFocus(focus);
         }
-        if (am.isVolumeFixed() || restoreTo >= 0) return;
+        if (am.isVolumeFixed() || restoreTo >= 0 || muted(app)) return;   // never unmute: setting a volume would
         try {
             int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             SharedPreferences p = prefs(app);

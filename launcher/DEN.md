@@ -283,6 +283,34 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   **"remember this"** (the selected title onto My list), **"What should I watch?" in a streaming app** (Gemini chooses
   from what the app is showing, with a "Select it" button), and **"help me sign in"** (the sign-in code on screen,
   said, and shown on the phone with the link to open; a picture to Gemini when the app hides it and pictures are on).
+- **Jarvis respects mute**: with the TV muted (or at volume 0), Jarvis never unmutes it. Its lines show on Home as a
+  caption ("🔇 …") instead, and a reply shows on the phone that asked; only the phone's "Hear it" test plays.
+- **Routines** (`Routines`; phone: Remote → Routines): a name you say and the commands it runs in turn. Starts with
+  "movie night" (volume 12, open Netflix) and "I'm done" (goodnight) until you change them.
+- **About what's playing** (reading the screen allowed): "who's that?" / "who's in this?" (the cast and who they play),
+  "what song is this?" (from the player's words, or a picture with Pictures to Gemini on; faces are never used to
+  identify people), "what did he just say?" (back 10 seconds with subtitles for 16 seconds).
+- **Family-safe** (`Family`; phone: TV → Family-safe): people marked as children; while one watches, "play" and "find"
+  refuse titles rated for adults (Gemini's search finds the rating), and a page showing 18+, A or TV-MA goes Back.
+  "How much time is left?" answers from the kids timer.
+- **Smart volume** (`SmartVolume`; phone: TV → Smart volume, or "smart volume on"): a compressor and limiter on the
+  TV's whole output, where the TV allows apps that; it says so where it doesn't.
+- **Match companion** (`More.matchQuestion`): "who's batting?", "what's the run rate?", "who scored?", answered from a
+  search about the match on now.
+- **Phone touchpad** (Remote): swipe to move, tap for OK, two fingers for Back (typing into the TV was already there).
+- **This week** (phone: TV → This week; "weekly report"; Sunday evening's brief): minutes per day, app and person.
+- **Play a link on the TV** (phone: Remote): YouTube (watch, youtu.be, shorts), Netflix, Prime and Spotify links open
+  in their apps; anything else in whatever opens it.
+- **Party mode** (`Party`, `PartyActivity`; "party mode", phone: Remote → Party mode): a code on the TV that guests on
+  the Wi-Fi scan to add YouTube links or songs' names, with no pairing (a song per guest every few seconds, 30 at most,
+  only while it's on); links play in turn by themselves, OK or "next song" moves on. Ends when the TV sleeps.
+- **Learning your habits** (`Habits`; phone: Voice assistant → Learn my habits, on): an app opened around this time on
+  three of the last seven days, not yet today, is offered on a card while Home is in front; yes once and next time it
+  opens by itself after ten seconds (Not now stops it); "Not now" twice and it stops offering.
+- **The brief in Gemini's own voice** (Voice assistant), the **screensaver dims** after an hour untouched, **more Hindi**
+  without Gemini ("home pe jao", "subtitle band karo", "intro skip karo"), **"send that to my phone"** (phone: Remote →
+  From Jarvis, with sign-in codes and their links), and **TV health** ("how's the TV?", Command Centre: heat, memory,
+  storage, time on, Wi-Fi signal).
 - **Screensavers** (`DenScenes`; phone: Tweak → Home → Screensaver; used by the system screensaver and Home's idle
   clock). Drawn in code from what the TV already has, no Gemini requests: **Glance board, with Jarvis** (the default:
   the reactor, time and date on one side; weather, air quality as a dial, markets, up next, new episodes, your list

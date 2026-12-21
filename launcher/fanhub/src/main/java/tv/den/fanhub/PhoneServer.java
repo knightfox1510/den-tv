@@ -303,6 +303,22 @@ final class PhoneServer {
             send(c, 200, "text/html; charset=utf-8", page(), null);
             return;
         }
+        // Party mode's guests: their page and the queue, without pairing, only while party mode is on.
+        if (r.path.equals("/party") || r.path.startsWith("/party/")) {
+            try {
+                if (!Party.on()) { send(c, 404, "text/plain; charset=utf-8", "Party mode is off.".getBytes(StandardCharsets.UTF_8), null); return; }
+                if (r.method.equals("GET") && r.path.equals("/party")) { send(c, 200, "text/html; charset=utf-8", Party.page().getBytes(StandardCharsets.UTF_8), null); return; }
+                if (r.method.equals("GET") && r.path.equals("/party/state")) { json(c, 200, Party.state()); return; }
+                if (r.method.equals("POST") && r.path.equals("/party/add") && r.body.length < 4000) {
+                    JSONObject in = new JSONObject(new String(r.body, StandardCharsets.UTF_8));
+                    String why = Party.add(in.optString("what"), in.optString("by"), c.getInetAddress().getHostAddress());
+                    json(c, 200, why.isEmpty() ? new JSONObject().put("ok", true) : new JSONObject().put("ok", false).put("error", why));
+                    return;
+                }
+                send(c, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8), null);
+            } catch (JSONException e) { send(c, 400, "text/plain", "Bad request".getBytes(StandardCharsets.UTF_8), null); }
+            return;
+        }
         try {
             if (r.method.equals("POST") && r.path.equals("/api/pair")) {
                 pair(c, new JSONObject(new String(r.body, StandardCharsets.UTF_8)));

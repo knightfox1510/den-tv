@@ -365,6 +365,73 @@ final class Screen {
         return out;
     }
 
+    // ---- about what's playing ---------------------------------------------------------------------------------------
+
+    /** The words on screen, for Gemini to make sense of (up to 50, short ones). */
+    static String words() {
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (Item i : Helper.items()) {
+            if (i.text.length() < 2 || i.text.length() > 90) continue;
+            b.append(i.text.replace('\n', ' ')).append(" | ");
+            if (++n >= 50) break;
+        }
+        return b.toString();
+    }
+
+    /** One searched question about what's on screen ("who's in this", "what song is this"), with a picture when words are few. */
+    private static String askAbout(Context ctx, String question) {
+        String n = needs(ctx);
+        if (n != null) return n;
+        String key = Store.geminiKey(ctx);
+        if (key.isEmpty()) return "no:That needs a Gemini key.";
+        String w = words();
+        String app = Helper.front() == null ? "" : label(ctx, Helper.front());
+        try {
+            if (w.length() < 40 && pictures(ctx)) {   // the app says little: a picture instead
+                Bitmap shot = Helper.screenshot(3000);
+                if (shot != null && !blank(shot)) {
+                    Bitmap small = Bitmap.createScaledBitmap(shot, 960, Math.max(1, 960 * shot.getHeight() / Math.max(1, shot.getWidth())), true);
+                    byte[] jpg = jpeg(small, 70);
+                    small.recycle();
+                    shot.recycle();
+                    JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray()
+                                    .put(new JSONObject().put("inline_data", new JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpg, Base64.NO_WRAP))))
+                                    .put(new JSONObject().put("text", "This is a TV screen in " + app + ". " + question + " Answer in one or two short spoken sentences; "
+                                            + "if you can't tell, say so. Don't identify people from their faces; use any names or titles shown.")))))
+                            .put("generationConfig", new JSONObject().put("maxOutputTokens", 160).put("thinkingConfig", new JSONObject().put("thinkingBudget", 0)));
+                    return "say:" + cut(WebFind.text(Gemini.post("https://generativelanguage.googleapis.com/v1beta/models/" + Jarvis.FAST[1] + ":generateContent",
+                            body.toString(), key, 20_000)).trim(), 320);
+                }
+            }
+            if (w.isEmpty()) return "no:This app doesn't say what's on its screen.";
+            JSONObject r = WebFind.ask(key, Store.geminiModel(ctx), "These are the words on a TV screen in " + app + " (a player or a title's page): " + w
+                    + "\nWork out what's being watched, search the web, then answer: " + question
+                    + " Reply ONLY with JSON {\"say\": one or two short spoken sentences, or say you can't tell}.");
+            String say = r.optString("say").trim();
+            return say.isEmpty() ? "no:I can't tell from the screen." : "say:" + cut(say, 320);
+        } catch (IOException | JSONException e) { return "no:I couldn't look that up: " + e.getMessage(); }
+    }
+
+    /** "Who's that?", "who's in this?": the main cast and who they play. */
+    static String cast(Context ctx) { return askAbout(ctx, "Who's in it? Name the main cast and who they play."); }
+
+    /** "What song is this?": its name and singer, from the player's words (YouTube shows them) or a picture. */
+    static String song(Context ctx) { return askAbout(ctx, "What song is this? Give its name and the singer or band."); }
+
+    /** "What did he just say?": back ten seconds with subtitles on, then subtitles off again. */
+    static String replay(Context ctx) throws JSONException {
+        Jarvis.run(ctx, new JSONObject().put("do", "seek").put("dir", "back").put("seconds", 10), false);
+        if (!allowed(ctx) || !Helper.on()) return "say:Back ten seconds.";
+        new Thread(() -> {
+            String on = subtitles(ctx, "subtitles", "english", true);
+            if (on.startsWith("no:")) return;
+            SystemClock.sleep(16_000);
+            subtitles(ctx, "subtitles", "", false);
+        }).start();
+        return "say:Back ten seconds, with subtitles.";
+    }
+
     // ---- sign-in codes ----------------------------------------------------------------------------------------------
 
     /** Where each app's TV sign-in code is typed, when the screen doesn't say. */
@@ -435,7 +502,7 @@ final class Screen {
     // ---- skipping by itself ------------------------------------------------------------------------------------------
 
     private static android.os.Handler skipper;
-    private static long skippedAt;
+    private static long skippedAt, guardedAt;
 
     /** "Skip intros for me": while a video app is in front, presses Skip intro / Skip recap / Skip ad when it shows. */
     static boolean autoSkip(Context ctx) { return prefs(ctx).getBoolean("auto_skip", false); }
@@ -451,9 +518,15 @@ final class Screen {
                 long wait = 15_000;
                 try {
                     android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
-                    if (autoSkip(app) && allowed(app) && Helper.on() && pm != null && pm.isInteractive() && app(Helper.front()) != null) {
+                    boolean kid = Family.kidNow(app);
+                    if ((autoSkip(app) || kid) && allowed(app) && Helper.on() && pm != null && pm.isInteractive() && app(Helper.front()) != null) {
                         wait = 2500;   // a video app in front: look every couple of seconds
-                        if (SystemClock.uptimeMillis() - skippedAt > 20_000) {
+                        if (kid && SystemClock.uptimeMillis() - guardedAt > 15_000) {   // a child on a page rated for adults: back out
+                            List<String> words = new ArrayList<>();
+                            for (Item i : Helper.items()) words.add(i.text);
+                            if (Family.adultOnScreen(words)) { guardedAt = SystemClock.uptimeMillis(); Helper.back(); Jarvis.alert(app, "That one's for grown-ups. Let's find something else."); }
+                        }
+                        if (autoSkip(app) && SystemClock.uptimeMillis() - skippedAt > 20_000) {
                             String got = pickAny(List.of("Skip intro", "Skip Intro", "Skip recap", "Skip Recap", "Skip ad", "Skip Ad", "Skip ads", "Skip Ads"), 0);
                             if (got != null) { skippedAt = SystemClock.uptimeMillis(); Jarvis.done(app, "✓ " + got); }
                         }
@@ -483,6 +556,8 @@ final class Screen {
      * streams, opened there.
      */
     static String play(Context ctx, String q, boolean hindi) throws JSONException {
+        String grownUps = Family.check(ctx, q);   // a child watching: not a title rated for adults
+        if (!grownUps.isEmpty()) return grownUps;
         String front = Helper.front() == null ? "" : Helper.front();
         String where = app(front);
         if (where == null) {

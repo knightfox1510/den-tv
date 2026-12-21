@@ -36,6 +36,7 @@ final class DenVoiceSettings {
         c.addRow(new Object[]{"lang", p.getString(DenVoice.LANG, "en-IN")});
         c.addRow(new Object[]{"voice", p.getString(DenVoice.VOICE, "")});
         c.addRow(new Object[]{"brief", p.getString(DenVoice.BRIEF, "both")});
+        c.addRow(new Object[]{"brief_hd", p.getBoolean(DenVoice.BRIEF_HD, false) ? "1" : "0"});
         c.addRow(new Object[]{"people", p.getString(DenVoice.PEOPLE, "{}")});
         try { c.addRow(new Object[]{"lines_at", String.valueOf(new JSONObject(p.getString(DenVoice.LINES, "{}")).optLong("at", 0))}); }
         catch (JSONException e) { c.addRow(new Object[]{"lines_at", "0"}); }
@@ -68,6 +69,7 @@ final class DenVoiceSettings {
         if (v.containsKey("lang") && LANGS.contains(v.getAsString("lang"))) { e.putString(DenVoice.LANG, v.getAsString("lang")); n++; }
         if (v.containsKey("voice")) { e.putString(DenVoice.VOICE, clip(v.getAsString("voice"), 80)); n++; }
         if (v.containsKey("brief") && List.of("both", "morning", "evening", "off").contains(v.getAsString("brief"))) { e.putString(DenVoice.BRIEF, v.getAsString("brief")); n++; }
+        if (v.containsKey("brief_hd")) { e.putBoolean(DenVoice.BRIEF_HD, "1".equals(v.getAsString("brief_hd")) || "true".equals(v.getAsString("brief_hd"))); n++; }
         if (v.containsKey("lines")) {
             try { e.putString(DenVoice.LINES, new JSONObject(v.getAsString("lines")).put("at", System.currentTimeMillis()).toString()); n++; }
             catch (JSONException | NullPointerException ignored) { }
