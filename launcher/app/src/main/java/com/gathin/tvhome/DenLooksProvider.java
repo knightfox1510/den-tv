@@ -14,7 +14,7 @@ import java.util.List;
  * the one on Home marked; update current with look = an id or "rotate": puts it on, as the Looks screen does.
  */
 public final class DenLooksProvider extends ContentProvider {
-    static final String[] COLUMNS = {"id", "name", "category", "on", "changed", "fav", "words"};
+    static final String[] COLUMNS = {"id", "name", "category", "on", "changed", "fav", "words", "accent"};
 
     @Override public boolean onCreate() { return true; }
 
@@ -35,8 +35,8 @@ public final class DenLooksProvider extends ContentProvider {
         DenLooks.Look on = DenLooks.current(getContext(), looks);
         MatrixCursor c = new MatrixCursor(COLUMNS);
         java.util.Set<String> favs = DenApps.favourites(getContext());
-        c.addRow(new Object[]{DenLooks.ROTATE, "Rotate every look", "", on == null ? 1 : 0, 0, 0, ""});
-        for (DenLooks.Look l : looks) c.addRow(new Object[]{l.id, l.name, l.category, l == on ? 1 : 0, DenLooks.changed(getContext(), l.id) ? 1 : 0, favs.contains(l.id) ? 1 : 0, l.words});
+        c.addRow(new Object[]{DenLooks.ROTATE, "Rotate every look", "", on == null ? 1 : 0, 0, 0, "", ""});
+        for (DenLooks.Look l : looks) c.addRow(new Object[]{l.id, l.name, l.category, l == on ? 1 : 0, DenLooks.changed(getContext(), l.id) ? 1 : 0, favs.contains(l.id) ? 1 : 0, l.words, l.accent == null ? "" : l.accent});
         return c;
     }
 
@@ -339,6 +339,11 @@ public final class DenLooksProvider extends ContentProvider {
             return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_WRITE_ONLY
                     | android.os.ParcelFileDescriptor.MODE_CREATE | android.os.ParcelFileDescriptor.MODE_TRUNCATE);
         }
+        if (seg.size() == 2 && "wallpaper".equals(seg.get(0)) && "r".equals(mode)) {   // a look's own wallpaper, for the phone's previews
+            java.io.File f = wallpaper(DenLooks.byId(DenLooks.load(getContext()), seg.get(1)));
+            if (f == null) throw new java.io.FileNotFoundException("no wallpaper");
+            return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+        }
         if (seg.size() == 1 && "wallpaper".equals(seg.get(0)) && "r".equals(mode)) {
             java.io.File f = wallpaper();
             if (f == null) throw new java.io.FileNotFoundException("no look on");
@@ -374,8 +379,9 @@ public final class DenLooksProvider extends ContentProvider {
     }
 
     /** The look's wallpaper file (never a photo of yours), or null while looks rotate. */
-    private java.io.File wallpaper() {
-        DenLooks.Look on = DenLooks.current(getContext(), DenLooks.load(getContext()));
+    private java.io.File wallpaper() { return wallpaper(DenLooks.current(getContext(), DenLooks.load(getContext()))); }
+
+    private java.io.File wallpaper(DenLooks.Look on) {
         java.io.File dir = getContext().getExternalFilesDir(null);
         if (on == null || dir == null || on.wallpaper == null || on.wallpaper.isEmpty()) return null;
         java.io.File f = new java.io.File(new java.io.File(dir, "wallpapers"), on.wallpaper);

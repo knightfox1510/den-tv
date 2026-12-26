@@ -192,6 +192,12 @@ final class Api {
             case "volume_up": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); return ok(true);
             case "volume_down": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return ok(true);
             case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); return ok(true);
+            case "volume_set": {   // the phone's volume slider: text is the level, 0 to the TV's most
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v;
+                try { v = Math.max(0, Math.min(max, Integer.parseInt(text.trim()))); } catch (NumberFormatException e) { return fail("Which volume?"); }
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, v, AudioManager.FLAG_SHOW_UI);
+                return ok(true);
+            }
             case "play_pause": return media(am, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
             case "next": return media(am, KeyEvent.KEYCODE_MEDIA_NEXT);
             case "previous": return media(am, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
@@ -459,6 +465,44 @@ final class Api {
     }
 
     /** A small copy of a saved photo for the phone's list. */
+    private static final java.util.Map<String, byte[]> thumbs = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, byte[]>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, byte[]> e) { return size() > 80; }
+    });
+
+    /** A look's wallpaper as a small JPEG (about 360 px wide), kept for the next time the grid shows it. */
+    byte[] lookThumb(String id) {
+        if (id == null || !id.matches("[A-Za-z0-9_.-]{1,80}")) return null;
+        byte[] kept = thumbs.get(id);
+        if (kept != null) return kept;
+        try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(L + "wallpaper/" + id))) {
+            if (in == null) return null;
+            byte[] all = readAll(in);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(all, 0, all.length, o);
+            o.inSampleSize = 1;
+            while (o.outWidth / (o.inSampleSize * 2) >= 360) o.inSampleSize *= 2;
+            o.inJustDecodeBounds = false;
+            Bitmap b = BitmapFactory.decodeByteArray(all, 0, all.length, o);
+            if (b == null) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 72, out);
+            b.recycle();
+            thumbs.put(id, out.toByteArray());
+            return out.toByteArray();
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 20_000_000) throw new IOException("too big"); }
+        return b.toByteArray();
+    }
+
     byte[] photoFile(String name) {
         if (!name.matches("photo-\\d+(-p)?\\.jpg")) return null;
         try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(L + "photos/" + name))) {

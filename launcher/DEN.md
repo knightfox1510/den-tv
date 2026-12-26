@@ -294,6 +294,14 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   of the old app is still there: the page moves each to its new place when it starts. Every page inside Settings has
   one header line (a round back button and its title), cards open with a chevron, switches instead of check boxes,
   quieter hints, selects that fit, a buzz on the remote's buttons, and a coral bar when the TV can't be reached.
+  A second colour, the **highlight** (amber by default; sage, rose, lilac or off-white in Settings → This phone), marks
+  the tab you're on, switches, labels and Jarvis. **Looks** is a picture grid of each look's wallpaper (the Fan Hub
+  shrinks them, `/api/lookthumb`): a tap previews it large, "Put … on" puts it on. Today shows the app's icon and a
+  volume slider (`volume_set`). The pairing and setup screens have their own layout (the setup used to stop at once,
+  looking for an `#app` that wasn't there). **On the home screen**: a manifest and icons (`/manifest.json`), so Chrome
+  and Safari can add den-tv with its own icon, full screen; the phone's back button moves back inside it. The font
+  comes from the TV, not the internet. No offline worker: browsers allow one only over HTTPS, and the page is plain
+  HTTP on the home network.
 - **Gemini costs** (`GeminiUse`; phone: TV → Gemini costs; a Home widget, "Gemini costs"): every Gemini answer's
   tokens priced at Google's rates for its model (Flash-Lite, Flash, Pro, speech, images), searches past 1,500 a day,
   and Google Cloud's voices past a million characters a month; today, this month and the last two weeks, in rupees

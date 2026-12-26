@@ -303,6 +303,14 @@ final class PhoneServer {
             send(c, 200, "text/html; charset=utf-8", page(), null);
             return;
         }
+        // The page's own files, without pairing: its font, and what a phone needs to keep den-tv on its home screen.
+        if (r.method.equals("GET") && STATIC.containsKey(r.path)) {
+            String[] f = STATIC.get(r.path);
+            byte[] body = asset(f[0]);
+            if (body == null) send(c, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8), null);
+            else send(c, 200, f[1], body, null);
+            return;
+        }
         // Party mode's guests: their page and the queue, without pairing, only while party mode is on.
         if (r.path.equals("/party") || r.path.startsWith("/party/")) {
             try {
@@ -331,6 +339,12 @@ final class PhoneServer {
                 Setup su = setup;
                 if (su != null) su.step("phone");
                 json(c, 200, state());
+                return;
+            }
+            if (r.method.equals("GET") && r.path.equals("/api/lookthumb")) {   // a look's wallpaper, small, for the phone's Looks grid
+                byte[] img = api.lookThumb(param(r.query, "id"));
+                if (img == null) send(c, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8), null);
+                else send(c, 200, "image/jpeg", img, null);
                 return;
             }
             if (r.method.equals("GET") && (r.path.equals("/api/icon") || r.path.equals("/api/photo") || r.path.equals("/api/charimg"))) {
@@ -366,6 +380,27 @@ final class PhoneServer {
             json(c, 404, new JSONObject().put("error", "not found"));
         } catch (JSONException e) {
             send(c, 400, "text/plain", "Bad request".getBytes(StandardCharsets.UTF_8), null);
+        }
+    }
+
+    private static final java.util.Map<String, String[]> STATIC = new java.util.HashMap<>();
+    static {
+        STATIC.put("/manifest.json", new String[]{"pwa/manifest.json", "application/manifest+json"});
+        STATIC.put("/icon-192.png", new String[]{"pwa/icon-192.png", "image/png"});
+        STATIC.put("/icon-512.png", new String[]{"pwa/icon-512.png", "image/png"});
+        STATIC.put("/icon-mask.png", new String[]{"pwa/icon-mask.png", "image/png"});
+        STATIC.put("/apple-touch-icon.png", new String[]{"pwa/apple-touch-icon.png", "image/png"});
+        STATIC.put("/font/outfit.ttf", new String[]{"fonts/outfit.ttf", "font/ttf"});
+    }
+
+    private byte[] asset(String name) {
+        try (InputStream in = ctx.getAssets().open(name); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[16384];
+            int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return out.toByteArray();
+        } catch (IOException e) {
+            return null;
         }
     }
 
@@ -481,7 +516,8 @@ final class PhoneServer {
         try (Cursor c = ctx.getContentResolver().query(LOOKS, null, null, null, null)) {
             while (c != null && c.moveToNext()) {
                 looks.put(new JSONObject().put("id", c.getString(0)).put("name", c.getString(1)).put("category", c.getString(2)).put("on", c.getInt(3) == 1)
-                        .put("changed", c.getColumnCount() > 4 && c.getInt(4) == 1).put("fav", c.getColumnCount() > 5 && c.getInt(5) == 1));
+                        .put("changed", c.getColumnCount() > 4 && c.getInt(4) == 1).put("fav", c.getColumnCount() > 5 && c.getInt(5) == 1)
+                        .put("accent", c.getColumnCount() > 7 ? c.getString(7) : ""));
             }
         } catch (RuntimeException e) {
             s.put("looksError", "The den-tv launcher isn't installed, or was signed with a different key.");

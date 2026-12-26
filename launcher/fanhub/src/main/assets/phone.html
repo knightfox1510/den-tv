@@ -4,14 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="den-tv">
 <title>den-tv</title>
 <style>
-  :root { --bg: #0b0b0c; --card: #17171a; --card2: #1f1f22; --line: #2a2a2e; --text: #f3f3f4; --dim: #a3a3ab; --acc: #eceae4; --ink: #111112; --alert: #ff7a59; --ok: #7ff0b8; --accent: #eceae4; }
+  @font-face { font-family: Outfit; src: url(/font/outfit.ttf) format("truetype"); font-weight: 100 900; font-display: swap; }
+  :root { --hi: #f2b45a; --bg: #0b0b0c; --card: #17171a; --card2: #1f1f22; --line: #2a2a2e; --text: #f3f3f4; --dim: #a3a3ab; --acc: #eceae4; --ink: #111112; --alert: #ff7a59; --ok: #7ff0b8; --accent: #eceae4; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding-top: env(safe-area-inset-top); margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 600px; margin: 0 auto; padding: 16px 16px 170px; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   h1 { font-size: 26px; font-weight: 600; margin: 4px 0 2px; letter-spacing: -0.01em; } h1 b { color: var(--alert); }
@@ -22,12 +28,21 @@
   .approw .chips { grid-column: 1 / -1; }
   .approw .chip { margin: 0; }
   .np { display: flex; gap: 12px; align-items: center; }
-  .np img { width: 72px; height: 41px; border-radius: 8px; object-fit: cover; background: #1b1b24; flex: none; }
+  .np img, .np .ph { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background: var(--card2); flex: none; }
+  .np .ph { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; color: var(--hi); }
+  .np .what small#npWho { color: var(--hi); font-size: 12px; font-weight: 500; }
   .np .what { flex: 1; min-width: 0; }
   .np .what b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np .what small { color: var(--dim); }
   .np button { flex: none; width: auto; margin: 0; padding: 10px 16px; }
   .np button[aria-pressed="true"] { background: var(--acc); color: var(--ink); }
+  .volrow { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--dim); }
+  .volrow b { min-width: 26px; text-align: right; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range]#npSlide { flex: 1; -webkit-appearance: none; appearance: none; height: 30px; background: none; padding: 0; border: 0; min-height: 0; }
+  #npSlide::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--hi) var(--p, 0%), #2c2c31 var(--p, 0%)); }
+  #npSlide::-moz-range-track { height: 8px; border-radius: 4px; background: #2c2c31; } #npSlide::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--hi); }
+  #npSlide::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 13px; background: var(--acc); margin-top: -9px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  #npSlide::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 13px; background: var(--acc); }
   .vol { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 12px; overflow: hidden; }
   .vol i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .3s; }
   input[type=text], input[type=password], input[type=url], input[type=search], input[type=time], input[type=number], input:not([type]), textarea, select {
@@ -38,7 +53,20 @@
   a { color: var(--acc); }
   button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
   button:disabled { opacity: .5; }
-  .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .preview { position: relative; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: var(--card2) center / cover no-repeat; margin-bottom: 10px; border: 1px solid var(--line); }
+  .preview .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 14px 12px; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+  .preview .cap small { color: var(--hi); font-size: 12px; font-weight: 600; letter-spacing: .04em; } .preview .cap b { display: block; font-size: 20px; font-weight: 600; }
+  #looks .look { position: relative; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; border-radius: 16px; background: var(--card2) center / cover no-repeat; display: flex; flex-direction: column; justify-content: flex-end; }
+  #looks .look .nm { padding: 22px 10px 8px; background: linear-gradient(transparent, rgba(0,0,0,.85)); font-size: 14px; font-weight: 600; color: #fff; }
+  #looks .look .nm small { color: #cfcfd4; font-size: 11px; margin-top: 1px; }
+  #looks .look .restore { position: absolute; top: 6px; right: 6px; margin: 0; width: 32px; height: 32px; border-radius: 16px; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; text-decoration: none; }
+  #looks .look .restore.rs { right: auto; left: 6px; width: auto; padding: 0 10px; font-size: 11px; }
+  #looks .look .chg { position: absolute; top: 44px; right: 6px; margin: 0; }
+  #looks .look.sel { box-shadow: 0 0 0 2px var(--acc); border-color: var(--acc); }
+  #looks .look.on::after { content: "On"; position: absolute; top: 8px; left: 8px; background: var(--hi); color: var(--ink); font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+  #looks .look.rot { aspect-ratio: auto; min-height: 64px; grid-column: 1 / -1; background: var(--card); justify-content: center; }
+  #looks .look.rot .nm { background: none; padding: 12px 14px; }
   .look { text-align: left; background: var(--card2); border: 1px solid var(--line); margin: 0; padding: 12px; font-weight: 500; line-height: 1.25; }
   .look small { display: block; color: var(--dim); font-weight: 400; margin-top: 3px; font-size: 13px; }
   .look .chg { display: inline-block; margin-top: 6px; font-size: 12px; color: #111; background: #ffd36e; border-radius: 999px; padding: 2px 8px; }
@@ -46,13 +74,22 @@
   .look.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { width: auto; margin: 0; padding: 9px 13px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--text); font-weight: 500; font-size: 15px; }
-  .chip[aria-pressed=true] { border-color: var(--acc); background: rgba(236,234,228,.14); }
+  .chip[aria-pressed=true] { border-color: var(--hi); background: color-mix(in srgb, var(--hi) 16%, transparent); color: var(--text); }
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
   .toggle:first-child { border-top: 0; padding-top: 2px; }
   .toggle span small { display: block; color: var(--dim); font-size: 13px; }
   .toggle input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--acc); flex: none; }
   .msg { min-height: 1.4em; color: var(--dim); margin-top: 8px; font-size: 14px; }
   .msg.bad { color: var(--alert); }
+  .hero { text-align: center; padding: 28px 8px 18px; }
+  .hero h1 { font-size: 28px; margin: 18px 0 6px; } .hero p { color: var(--dim); margin: 0 auto; max-width: 320px; }
+  .mark { width: 76px; height: 76px; border-radius: 24px; margin: 0 auto; background: #17171a; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+  .mark i { width: 34px; height: 34px; border-radius: 17px; border: 4px solid var(--acc); box-shadow: 0 0 18px rgba(242,180,90,.35), inset 0 0 0 5px #17171a, inset 0 0 0 14px var(--hi); }
+  input.code { font-size: 32px; letter-spacing: .5em; text-align: center; font-weight: 600; padding: 14px 0 14px .5em; font-variant-numeric: tabular-nums; }
+  #wiz .steps#wizStep { display: block; text-align: center; color: var(--hi); font-weight: 600; margin: 18px 0 6px; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 0 0 18px; } .dots i { width: 28px; height: 4px; border-radius: 2px; background: #2c2c31; } .dots i.on { background: var(--hi); }
+  #wiz .card h2 { font-size: 22px; }
+  #wiz .row button { margin-top: 16px; }
   .steps { color: var(--dim); font-size: 14px; margin-bottom: 6px; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row > * { flex: 1; }
@@ -64,21 +101,23 @@
   .tabbar { display: flex; background: rgba(15,15,17,.97); border-top: 1px solid #212124; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); backdrop-filter: blur(10px); }
   .tabbar button { flex: 1; margin: 0; min-height: 56px; background: none; color: #8e8e97; font: 500 12px/1.2 inherit; font-family: inherit; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .tabbar button svg { width: 24px; height: 24px; }
-  .tabbar button[aria-selected=true] { color: var(--acc); font-weight: 700; }
+  .tabbar button[aria-selected=true] { color: var(--acc); font-weight: 700; position: relative; }
+  .tabbar button[aria-selected=true]::before { content: ""; position: absolute; top: 0; width: 26px; height: 3px; border-radius: 0 0 3px 3px; background: var(--hi); }
+  .tabbar button[aria-selected=true] svg { color: var(--hi); }
   .askbar { display: flex; align-items: center; gap: 10px; max-width: 576px; margin: 0 auto 10px; width: calc(100% - 24px); height: 56px; border-radius: 28px; background: #1c1c1f; border: 1px solid #34343a;
             padding: 0 6px 0 18px; box-shadow: 0 12px 30px rgba(0,0,0,.6); color: var(--dim); font: 400 15px/1.2 inherit; font-family: inherit; text-align: left; }
-  .askbar .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--acc); box-shadow: 0 0 12px var(--acc); flex: none; }
+  .askbar .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--hi); box-shadow: 0 0 12px var(--hi); flex: none; }
   .askbar .say { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .askbar .mic { width: 44px; height: 44px; border-radius: 22px; background: var(--acc); color: var(--ink); display: flex; align-items: center; justify-content: center; flex: none; }
   /* Today, Settings lists, Jarvis */
   .hello small { color: var(--dim); font-size: 14px; }
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   .tile { background: var(--card); border-radius: 18px; padding: 12px; min-width: 0; }
-  .tile small { display: block; color: var(--dim); font-size: 12px; text-transform: none; }
+  .tile small { display: block; color: var(--hi); font-size: 12px; font-weight: 500; text-transform: none; }
   .tile b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow-wrap: anywhere; }
   .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   .quick button { margin: 0; height: 80px; border-radius: 18px; background: var(--card); color: var(--text); font: 500 12px/1.2 inherit; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 4px; }
-  .quick button i { font-style: normal; width: 34px; height: 34px; border-radius: 17px; background: var(--card2); color: var(--acc); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .quick button i { font-style: normal; width: 34px; height: 34px; border-radius: 17px; background: var(--card2); color: var(--hi); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
   .group { margin-bottom: 16px; }
   .group > small { display: block; color: var(--dim); font-size: 13px; margin: 0 0 6px 4px; }
   .rows { background: var(--card); border-radius: 18px; overflow: hidden; }
@@ -90,11 +129,13 @@
   .back { width: auto; margin: 0 0 8px; padding: 0 14px 0 8px; background: var(--card); color: var(--text); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
   .log { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
   .me { align-self: flex-end; max-width: 80%; background: #2c2c31; border-radius: 18px 18px 4px 18px; padding: 10px 14px; }
+  .jv::before { content: "JARVIS"; display: block; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--hi); margin-bottom: 4px; }
   .jv { align-self: flex-start; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 18px 4px; padding: 12px 14px; }
   .jv.bad { border-color: rgba(255,122,89,.5); }
   #hello { display: none; }
   /* The pages inside Settings: one header line, tidy panels, switches, quiet hints. */
-  body:not([data-tab=today]) main > header { display: none; }
+  body:not([data-tab=today]):not([data-tab=wiz]) main > header { display: none; }
+  body[data-tab=pair] #sub { display: none; }
   .pagehead { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
   .pagehead h1 { margin: 0; font-size: 24px; }
   .back { width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 22px; background: var(--card); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex: none; }
@@ -112,7 +153,7 @@
   .toggle { font-size: 15px; font-weight: 500; color: var(--text); }
   .toggle input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 15px; background: #34343a; position: relative; cursor: pointer; transition: background .2s; margin: 0; }
   .toggle input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #a3a3ab; transition: transform .2s, background .2s; }
-  .toggle input[type=checkbox]:checked { background: var(--acc); }
+  .toggle input[type=checkbox]:checked { background: var(--hi); }
   .toggle input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--ink); }
   select { appearance: none; -webkit-appearance: none; padding-right: 40px; text-overflow: ellipsis;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3a3ab' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -127,6 +168,9 @@
   #askHint { display: none; }
   #askChips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
   #askChips .chip { flex: none; }
+  .swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+  .swatches button { width: 48px; height: 48px; min-height: 48px; border-radius: 24px; margin: 0; padding: 0; border: 3px solid transparent; box-shadow: inset 0 0 0 3px var(--card); }
+  .swatches button[aria-pressed=true] { border-color: var(--text); }
   .jv .code { font-size: 26px; font-weight: 700; letter-spacing: .14em; display: block; margin: 6px 0; }
   /* accordions */
   details.card { padding: 0; }
@@ -178,6 +222,7 @@
   <p id="sub">Your TV, from your phone.</p>
 
   <section id="pair" hidden>
+    <div class="hero"><div class="mark" aria-hidden="true"><i></i></div><h1>Pair with your TV</h1><p>One time on each phone. After that, this phone is a remote, a voice for Jarvis and every setting.</p></div>
     <div class="card">
       <p id="pairNote">Enter the 6-digit code on the TV's Fan Hub screen. It changes every 5 minutes.</p>
       <input id="code" class="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Code from the TV">
@@ -191,6 +236,7 @@
   <!-- Setup: one step at a time while the TV's setup screen is open. -->
   <section id="wiz" hidden>
     <div class="steps" id="wizStep"></div>
+    <div class="dots" id="wizDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="w-name" class="card" hidden>
       <h2 style="margin-top:0">What should the TV call you?</h2>
       <p>Home greets you by name: "Good evening, …"</p>
@@ -231,8 +277,10 @@
   <section id="t-looks" data-tab hidden>
     <div class="row" style="gap:8px"><input type="search" id="lookFind" placeholder="Find a look" aria-label="Find a look" style="flex:1"><button id="surprise" type="button" style="width:auto;flex:none;margin:0">Surprise me</button></div>
     <div id="lookCats" class="chips" style="margin:10px 0"></div>
-    <div id="looks" class="looks"></div>
+    <div class="preview" id="lookPrev"><div class="cap"><small id="lookPrevTag">ON NOW</small><b id="lookPrevName">…</b></div></div>
+    <button type="button" id="lookPut" hidden>Put it on</button>
     <div id="lookMsg" class="msg" role="status"></div>
+    <div id="looks" class="looks" style="margin-top:12px"></div>
     <details class="card" id="importCard"><summary><span><b>Add a shared look</b><small>A friend's look code or .json file</small></span></summary><div class="in">
       <textarea id="importCode" rows="2" placeholder="den1:…"></textarea>
       <div class="row"><button id="importGo">Add the look</button><label class="ghost" style="text-align:center;padding:12px;border:1px dashed var(--line);border-radius:10px;cursor:pointer">Open a file<input type="file" id="importFile" accept=".json,application/json" hidden></label></div>
@@ -392,9 +440,11 @@
   <section id="t-remote" data-tab hidden>
     <div class="banner" id="helperNote" hidden>The arrows, OK, Back, Home, sleep, typing and opening apps need the den-tv helper. On the TV: Settings → Accessibility → den-tv helper → On. Volume and play/pause work without it.</div>
     <div class="card" id="npCard">
-      <div class="np"><img id="npIcon" alt=""><div class="what"><small id="npWho">Now on the TV</small><b id="npApp">…</b><small id="npFor"></small></div>
+      <div class="np"><img id="npIcon" alt="" hidden><span class="ph" id="npPh" aria-hidden="true">D</span><div class="what"><small id="npWho">Now on the TV</small><b id="npApp">…</b><small id="npFor"></small></div>
         <button type="button" id="npMute" aria-pressed="false">Mute</button></div>
-      <div class="vol" aria-hidden="true"><i id="npVol"></i></div>
+      <div class="vol" aria-hidden="true" hidden><i id="npVol"></i></div>
+      <div class="volrow"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+        <input type="range" id="npSlide" min="0" max="15" value="0" aria-label="TV volume"><b id="npLevel">–</b></div>
     </div>
     <div class="card" id="askCard">
       <b id="askTitle">Ask your TV</b>
@@ -663,6 +713,14 @@
       <button type="button" data-go="tvset"><i>TV</i><span>Health, sound and updates<small id="setTv">Wi-Fi, memory, quiet hours, speed up</small></span></button>
       <button type="button" data-go="remoteset"><i>R</i><span>Remote buttons and voice check<small>The remote's app buttons</small></span></button>
     </div></div>
+    <div class="group"><small>This phone</small><div class="card" style="margin:0">
+      <b style="font-weight:600">Highlight colour</b><p style="margin:2px 0 10px">The second colour, next to the off-white: tabs, switches, labels.</p>
+      <div class="swatches" id="swatches"></div>
+      <div id="installBox" style="margin-top:14px;padding-top:14px;border-top:1px solid #212124">
+        <b style="font-weight:600">Put den-tv on this phone's home screen</b><p id="installHow" style="margin:2px 0 0"></p>
+        <button type="button" id="installGo" class="ghost" hidden>Add to home screen</button>
+      </div>
+    </div></div>
     <div class="group"><small>Keys and phones</small><div class="rows">
       <button type="button" data-go="keys"><i>G</i><span>Gemini, keys and costs<small id="setCost">Live data, Gemini, what it costs</small></span></button>
     </div></div>
@@ -734,7 +792,55 @@
   }
   const readToggles = (box) => { const o = {}; box.querySelectorAll('input[data-key]').forEach((cb) => { o[cb.dataset.key] = cb.checked; }); return o; };
 
+  // The Looks page: a picture of each look (its wallpaper, from the TV). A tap previews it above; "Put … on" puts it on.
+  let selLook = null;
+  const thumb = (l) => '/api/lookthumb?id=' + encodeURIComponent(l.id);
+  const tint = (l) => 'linear-gradient(135deg, ' + (l.accent || '#3a3a40') + '55, #141416)';
+  function setPreview(l, looks, msg) {
+    const on = (looks || []).find((x) => x.on);
+    const shown = l || on; selLook = l && !l.on ? l : null;
+    if (!shown) return;
+    $('lookPrev').style.backgroundImage = shown.id === 'rotate' ? tint(shown) : 'url("' + thumb(shown) + '"), ' + tint(shown);
+    $('lookPrevTag').textContent = shown.on ? 'ON NOW' : 'PREVIEW'; $('lookPrevName').textContent = shown.name;
+    $('lookPut').hidden = !selLook; if (selLook) $('lookPut').textContent = 'Put ' + selLook.name + ' on';
+    document.querySelectorAll('#looks .look').forEach((b) => b.classList.toggle('sel', !!selLook && b.dataset.id === selLook.id));
+  }
   function renderLooks(box, msg, looks, onPick) {
+    if (box.id !== 'looks') return renderLookList(box, msg, looks, onPick);
+    box.innerHTML = '';
+    looks.forEach((l) => {
+      const b = el('button', 'look' + (l.on ? ' on' : '') + (l.id === 'rotate' ? ' rot' : '')); b.type = 'button'; b.dataset.id = l.id;
+      if (l.id !== 'rotate') b.style.backgroundImage = 'url("' + thumb(l) + '"), ' + tint(l);
+      const nm = el('span', 'nm', l.name); if (l.category) nm.appendChild(el('small', null, l.category)); b.appendChild(nm);
+      if (l.id !== 'rotate') {
+        const st = el('span', 'restore', l.fav ? '★' : '☆'); st.setAttribute('role', 'button'); st.tabIndex = 0; st.setAttribute('aria-label', (l.fav ? 'Unstar ' : 'Star ') + l.name);
+        const star = async (ev) => { ev.stopPropagation(); ev.preventDefault(); const r = await api('/api/fav', { id: l.id, on: !l.fav });
+          if (r.json.ok) { l.fav = !l.fav; drawLooks(); } else say(msg, r.json.error || 'Couldn\'t.', true); };
+        st.addEventListener('click', star); st.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') star(ev); });
+        b.appendChild(st);
+      }
+      if (l.changed) {
+        b.appendChild(el('span', 'chg', 'Changed'));
+        const rs = el('span', 'restore rs', 'Restore'); rs.setAttribute('role', 'button'); rs.tabIndex = 0;
+        const restore = async (ev) => { ev.stopPropagation(); ev.preventDefault(); const r = await api('/api/override', { reset: true, id: l.id });
+          if (r.json.ok) { l.changed = false; renderLooks(box, msg, looks, onPick); say(msg, l.name + ' is back to its own parts.'); } else say(msg, 'Couldn\'t restore it.', true); };
+        rs.addEventListener('click', restore); rs.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') restore(ev); });
+        if (!l.on) b.appendChild(rs);
+      }
+      b.setAttribute('aria-pressed', l.on ? 'true' : 'false');
+      b.addEventListener('click', () => { if (l.id === 'rotate') putLook(l, looks, msg, onPick); else { setPreview(l, looks, msg); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+      box.appendChild(b);
+    });
+    setPreview(selLook && looks.includes(selLook) ? selLook : null, S.looks || looks, msg);
+    $('lookPut').onclick = () => { if (selLook) putLook(selLook, looks, msg, onPick); };
+  }
+  async function putLook(l, looks, msg, onPick) {
+    say(msg, 'Putting on ' + l.name + '…');
+    const r = await api('/api/look', { id: l.id });
+    if (r.json.ok) { (S.looks || looks).forEach((x) => { x.on = x.id === l.id; }); looks.forEach((x) => { x.on = x.id === l.id; }); selLook = null; renderLooks($('looks'), msg, looks, onPick); say(msg, l.name + ' is on.'); if (onPick) onPick(l); }
+    else say(msg, r.json.error || 'The TV didn\'t take it. Try again.', true);
+  }
+  function renderLookList(box, msg, looks, onPick) {
     box.innerHTML = '';
     looks.forEach((l) => {
       const b = el('button', 'look' + (l.on ? ' on' : ''), l.name); b.type = 'button';
@@ -795,6 +901,7 @@
   function wizShow() {
     W.forEach((s, i) => { $('w-' + s).hidden = i !== wi; });
     $('wizStep').textContent = wi < 4 ? 'Step ' + (wi + 1) + ' of 4' : 'Done';
+    document.querySelectorAll('#wizDots i').forEach((d, k) => d.classList.toggle('on', k <= wi));
     $('wBack').hidden = wi === 0 || wi === 4;
     $('wNext').hidden = wi === 4;
     $('wNext').textContent = wi === 3 ? 'Finish' : 'Next';
@@ -829,7 +936,9 @@
   }
   function startWizard() {
     $('sub').textContent = 'Setting up your TV.';
-    $('wiz').hidden = false; $('app').hidden = true;
+    document.body.dataset.tab = 'wiz';
+    $('wiz').hidden = false; $('tabs').hidden = true;   // (this used to look for an #app that isn't there, and stopped the setup)
+    document.querySelectorAll('section[data-tab]').forEach((x) => { x.hidden = true; });
     $('wName').value = (S.settings || {}).greeting_name || '';
     pickedTeams = (S.teams || []).slice(); pickedShows = (S.shows || []).slice();
     chips($('wTeams'), TEAMS.concat(pickedTeams.filter((t) => !TEAMS.includes(t))), pickedTeams);
@@ -843,6 +952,7 @@
   // ---- pairing ----
   function showPair(open) {
     $('pair').hidden = false; $('tabs').hidden = true; $('wiz').hidden = true;
+    document.body.dataset.tab = 'pair';
     document.querySelectorAll('[data-tab]').forEach((s) => { if (s.tagName === 'SECTION') s.hidden = true; });
     say($('pairNote'), open === false ? 'Open the Fan Hub on the TV: it shows a 6-digit code. Then enter it here.' : 'Enter the 6-digit code on the TV\'s screen.');
   }
@@ -891,10 +1001,13 @@
   const TAB_OF = { today: 'today', jarvis: 'today', remote: 'remote', discover: 'discover' };
   let tab = 'today';
   try { tab = localStorage.getItem('den.tab2') || 'today'; } catch (e) {}
-  const loaded = {};
+  let fromHistory = false;
+  window.addEventListener('popstate', (e) => { fromHistory = true; showTab((e.state && e.state.t) || 'today'); });
   function showTab(t) {
     if (t === 'tv') t = 'tvset';
     if (!$('t-' + t)) t = 'today';
+    if (!fromHistory && t !== tab) { try { history.pushState({ t }, '', ''); } catch (e) {} }
+    fromHistory = false;
     tab = t; try { localStorage.setItem('den.tab2', t); } catch (e) {}
     document.body.dataset.tab = t;
     const top = TAB_OF[t] || 'settings';
@@ -928,6 +1041,23 @@
     if (!items.length) { const t = el('div', 'tile'); t.style.gridColumn = '1 / -1'; t.appendChild(el('small', null, 'Nothing yet')); t.appendChild(el('b', null, 'Add teams, shows and widgets in Settings for tonight at a glance.')); box.appendChild(t); }
   }
   $('qSleep').addEventListener('click', async () => { const r = await api('/api/timers', { sleepIn: 30 }); say($('quickMsg'), r.json.ok === false ? 'Couldn\'t set it.' : 'The TV sleeps in 30 minutes.'); });
+
+  // ---- This phone: the highlight colour, and adding den-tv to the home screen ----
+  const HI = [['Amber', '#f2b45a'], ['Sage', '#9fcfa6'], ['Rose', '#f29bb0'], ['Lilac', '#c3a6f0'], ['Off-white', '#eceae4']];
+  function setHi(c) { document.documentElement.style.setProperty('--hi', c); try { localStorage.setItem('den.hi', c); } catch (e) {}
+    document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === c ? 'true' : 'false')); }
+  HI.forEach(([n, c]) => { const b = el('button'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', n); b.title = n; b.onclick = () => setHi(c); $('swatches').appendChild(b); });
+  try { setHi(localStorage.getItem('den.hi') || HI[0][1]); } catch (e) { setHi(HI[0][1]); }
+  let installEv = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; $('installGo').hidden = false; });
+  $('installGo').addEventListener('click', async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; $('installGo').hidden = true; });
+  (function installHow() {
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    $('installHow').textContent = standalone ? 'Done: it opens from its own icon, full screen.'
+      : ios ? 'In Safari: tap Share (the square with an arrow), then "Add to Home Screen". It opens full screen, like an app.'
+      : 'In Chrome: tap ⋮, then "Add to Home screen". It gets the den-tv icon and opens straight to your TV.';
+  })();
 
   // ---- Settings' summaries ----
   async function loadSettings() {
@@ -1703,18 +1833,32 @@
   });
   // Now playing: the app in front and for how long, and the volume; every 5 seconds while the Remote tab is open.
   function forHow(ms) { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? 'for ' + m + ' min' : 'for ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+  let sliding = false, volTimer = 0;
+  function showIcon(src, label) {
+    const img = $('npIcon'), ph = $('npPh');
+    ph.textContent = (label || 'D').trim().charAt(0).toUpperCase() || 'D';
+    if (!src) { img.hidden = true; img.removeAttribute('src'); ph.hidden = false; return; }
+    if (img.getAttribute('src') !== src) { img.onload = () => { img.hidden = false; ph.hidden = true; }; img.onerror = () => { img.hidden = true; ph.hidden = false; }; img.src = src; }
+  }
   async function loadNow() {
     const r = await api('/api/nowplaying'); if (r.status !== 200) return; const n = r.json;
     $('npWho').textContent = n.who ? n.who + ' is watching' : 'Now on the TV';
-    if (!n.helper) { $('npApp').textContent = 'Turn on the den-tv helper to see what\'s on'; $('npFor').textContent = ''; $('npIcon').removeAttribute('src'); }
-    else if (n.home) { $('npApp').textContent = 'Home'; $('npFor').textContent = ''; $('npIcon').removeAttribute('src'); }
-    else { $('npApp').textContent = n.label || n.pkg; $('npFor').textContent = n.since ? forHow(n.now - n.since) : ''; const src = '/api/icon?pkg=' + encodeURIComponent(n.pkg); if ($('npIcon').getAttribute('src') !== src) $('npIcon').src = src; }
+    if (!n.helper) { $('npApp').textContent = 'Turn on the den-tv helper to see what\'s on'; $('npFor').textContent = ''; showIcon('', 'D'); }
+    else if (n.home) { $('npApp').textContent = 'Home'; $('npFor').textContent = 'Nothing playing'; showIcon('', 'H'); }
+    else { $('npApp').textContent = n.label || n.pkg; $('npFor').textContent = n.since ? forHow(n.now - n.since) : ''; showIcon('/api/icon?pkg=' + encodeURIComponent(n.pkg), n.label || n.pkg); }
     $('npMute').textContent = n.muted ? 'Unmute' : 'Mute'; $('npMute').setAttribute('aria-pressed', n.muted ? 'true' : 'false');
     $('npVol').style.width = (n.muted || !n.max ? 0 : Math.round(n.volume / n.max * 100)) + '%';
+    if (!sliding && n.max) { const sl = $('npSlide'); sl.max = n.max; sl.value = n.muted ? 0 : n.volume; volPaint(); }
   }
+  function volPaint() { const sl = $('npSlide'); sl.style.setProperty('--p', (sl.max > 0 ? sl.value / sl.max * 100 : 0) + '%'); $('npLevel').textContent = sl.value; }
+  $('npSlide').addEventListener('input', () => {   // dragging sets the TV's volume, a few times a second at most
+    sliding = true; volPaint(); clearTimeout(volTimer);
+    volTimer = setTimeout(() => api('/api/remote', { action: 'volume_set', text: String($('npSlide').value) }), 120);
+  });
+  $('npSlide').addEventListener('change', () => { clearTimeout(volTimer); api('/api/remote', { action: 'volume_set', text: String($('npSlide').value) }).then(() => { sliding = false; }); });
   $('npMute').addEventListener('click', async () => { await api('/api/remote', { action: 'mute' }); loadNow(); });
   document.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => setTimeout(loadNow, 400)));
-  setInterval(() => { if (tab === 'remote' && !document.hidden) loadNow(); }, 5000);
+  setInterval(() => { if ((tab === 'remote' || tab === 'today') && !document.hidden && !sliding) loadNow(); }, 5000);
   // ---- Touchpad: swipes move, a tap is OK, two fingers go Back ----
   { const tp = $('tpad'); let x0 = 0, y0 = 0, two = false, moved = false;
     const go = (a) => api('/api/remote', { action: a }).then((r) => { if (!r.json.ok) say($('rcMsg'), r.json.error || 'Couldn\'t.', true); });
@@ -2020,7 +2164,8 @@
     $('sub').hidden = true;
     $('tabs').hidden = false;
     if (S.looksError) say($('lookMsg'), S.looksError, true);
-    showTab(tab);
+    try { history.replaceState({ t: tab }, '', ''); } catch (e) {}
+    fromHistory = true; showTab(tab);
   }
   load();
 })();
