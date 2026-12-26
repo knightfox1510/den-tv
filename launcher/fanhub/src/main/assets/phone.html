@@ -93,6 +93,36 @@
   .jv { align-self: flex-start; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 18px 4px; padding: 12px 14px; }
   .jv.bad { border-color: rgba(255,122,89,.5); }
   #hello { display: none; }
+  /* The pages inside Settings: one header line, tidy panels, switches, quiet hints. */
+  body:not([data-tab=today]) main > header { display: none; }
+  .pagehead { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
+  .pagehead h1 { margin: 0; font-size: 24px; }
+  .back { width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 22px; background: var(--card); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  details.card { border-radius: 20px; overflow: hidden; }
+  details.card > summary { min-height: 60px; padding: 14px 16px; }
+  details.card > summary b { font-size: 16px; font-weight: 600; }
+  details.card > summary::after { content: ""; flex: none; width: 16px; height: 16px; transition: transform .15s;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%238e8e97' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center; }
+  details.card[open] > summary::after { transform: rotate(180deg); }
+  details.card[open] > summary { border-bottom: 1px solid #212124; margin-bottom: 14px; }
+  details.card > .in { padding: 0 16px 16px; }
+  .card p, .card .hint, details.card p { font-size: 14px; line-height: 1.5; color: var(--dim); }
+  .card h3 { font-size: 15px; font-weight: 600; margin: 22px 0 6px; padding-top: 16px; border-top: 1px solid #212124; }
+  label { font-weight: 500; font-size: 14px; color: #d6d6db; }
+  .toggle { font-size: 15px; font-weight: 500; color: var(--text); }
+  .toggle input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 15px; background: #34343a; position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+  .toggle input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #a3a3ab; transition: transform .2s, background .2s; }
+  .toggle input[type=checkbox]:checked { background: var(--acc); }
+  .toggle input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--ink); }
+  select { appearance: none; -webkit-appearance: none; padding-right: 40px; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3a3ab' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; }
+  .row { flex-wrap: wrap; gap: 10px; }
+  .row > * { flex: 1 1 130px; min-width: 0; }
+  button.ghost { background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--acc); height: 30px; }
+  .stat b { font-weight: 600; }
+  .offline { position: fixed; top: 0; left: 0; right: 0; z-index: 9; background: var(--alert); color: #1f0a05; font-weight: 600; font-size: 14px; text-align: center; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
   #askCard { background: none; border: 0; padding: 0; }
   #askHint { display: none; }
   #askChips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
@@ -104,8 +134,6 @@
   details.card > summary::-webkit-details-marker { display: none; }
   details.card > summary b { font-size: 16px; }
   details.card > summary small { display: block; color: var(--dim); font-weight: 400; font-size: 13px; margin-top: 2px; }
-  details.card > summary::after { content: "›"; color: var(--dim); font-size: 22px; transform: rotate(90deg); transition: transform .15s; }
-  details.card[open] > summary::after { transform: rotate(-90deg); }
   details.card > .in { padding: 0 14px 14px; }
   /* remote */
   .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -143,7 +171,8 @@
   .swatch { width: 44px; height: 44px; padding: 2px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); }
 </style>
 </head>
-<body>
+<body data-tab="today">
+<div class="offline" id="offline" role="alert" hidden>Can't reach the TV. Is it on, and is this phone on the same Wi-Fi?</div>
 <main>
   <header><h1 style="font-size:20px">den<b>·</b>tv</h1><span class="steps" id="hello"></span></header>
   <p id="sub">Your TV, from your phone.</p>
@@ -370,7 +399,7 @@
     <div class="card" id="askCard">
       <b id="askTitle">Ask your TV</b>
       <p id="askHint" class="hint" style="margin:4px 0 8px">Tap the box, then the mic on your keyboard, and say it: "keep scrolling right" then "stop", "play this", "go back", "skip 30 seconds", "volume 10", "search … on YouTube" (or just "search …" inside an app), "HDMI 2", "put the match on", "goodnight"… Hindi works too.</p>
-      <div class="row"><input id="askBox" type="search" enterkeyhint="send" placeholder="Say or type a command" style="flex:3"><button id="askMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak">🎤</button><button id="askGo" style="margin:0;flex:none;width:auto">Send</button></div>
+      <div class="row"><input id="askBox" type="search" enterkeyhint="send" placeholder="Say or type a command" style="flex:3"><button id="askMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="askGo" style="margin:0;flex:none;width:auto">Send</button></div>
       <div class="chips" id="askChips" style="margin-top:8px"></div>
       <div id="askMsg" class="msg" role="status"></div>
     </div>
@@ -406,7 +435,7 @@
     </div></details>
     <h2>Search by voice</h2>
     <p id="vsHint">Tap the box, then the mic on your phone's keyboard, and say what you want to watch.</p>
-    <div class="row"><input id="vsBox" type="search" enterkeyhint="search" placeholder="Say or type what to find" style="flex:3"><button id="vsMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak">🎤</button></div>
+    <div class="row"><input id="vsBox" type="search" enterkeyhint="search" placeholder="Say or type what to find" style="flex:3"><button id="vsMic" class="ghost" style="margin:0;flex:none;width:auto" hidden aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
     <div class="row"><button id="vsTv">Search on the TV</button><button id="vsYt" class="ghost">Search YouTube</button></div>
     <div id="vsMsg" class="msg" role="status"></div>
     <h2>Sleep timer</h2>
@@ -627,7 +656,7 @@
       <button type="button" data-go="auto"><i>A</i><span>Automations<small>Rules for times and apps</small></span></button>
     </div></div>
     <div class="group"><small>People and family</small><div class="rows">
-      <button type="button" data-go="people"><i>P</i><span>Who watches<small>People, guests, the private profile</small></span></button>
+      <button type="button" data-go="people"><i>P</i><span>Who watches<small id="setPeople">People, guests, the private profile</small></span></button>
       <button type="button" data-go="family"><i>F</i><span>Family-safe and screen time<small>Children, kids timer, this week</small></span></button>
     </div></div>
     <div class="group"><small>This TV</small><div class="rows">
@@ -662,7 +691,9 @@
   const $ = (id) => document.getElementById(id);
   const say = (el, text, bad) => { el.textContent = text; el.classList.toggle('bad', !!bad); };
   async function api(path, body) {
-    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    let r;
+    try { r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); $('offline').hidden = true; }
+    catch (e) { $('offline').hidden = false; throw e; }
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 401) { showPair(j.open); }
     return { status: r.status, json: j };
@@ -844,8 +875,16 @@
     put('t-keys', $('liveCard'), $('costCard'), card('Paired phones'));
     put('t-tvset', card('Wi-Fi and network'), card('Memory'), card('Storage'), card('Quiet hours'), card('Smart volume'), card('Speed up'), card('Updates'), card('Home screen'));
     [...document.querySelectorAll('#t-tv > *')].forEach((n) => $('t-tvset').appendChild(n));   // anything else the TV tab had
-    for (const id of ['t-looks', 't-tweak', 't-auto', 't-people']) {   // Settings' own pages: a way back
-      const sec = $(id), b = el('button', 'back', '‹ Settings'); b.type = 'button'; b.dataset.go = 'settings'; sec.insertBefore(b, sec.firstChild);
+    // Every page inside Settings (and Jarvis) gets one header line: a round back button and its title.
+    const CHEV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+    const TITLES = { 't-looks': 'Looks', 't-tweak': 'Home and widgets', 't-auto': 'Automations', 't-people': 'Who watches', 't-jarvisset': 'Jarvis', 't-family': 'Family',
+      't-tvset': 'This TV', 't-remoteset': 'Remote', 't-keys': 'Keys and phones', 't-jarvis': 'Jarvis' };
+    for (const [id, title] of Object.entries(TITLES)) {
+      const sec = $(id); if (!sec) continue;
+      [...sec.querySelectorAll(':scope > .back, :scope > h1')].forEach((n) => n.remove());
+      const head = el('div', 'pagehead'), b = el('button', 'back'); b.type = 'button'; b.innerHTML = CHEV;
+      b.dataset.go = id === 't-jarvis' ? 'today' : 'settings'; b.setAttribute('aria-label', id === 't-jarvis' ? 'Back' : 'Back to Settings');
+      head.appendChild(b); head.appendChild(el('h1', null, title)); sec.insertBefore(head, sec.firstChild);
     }
     $('askTitle').hidden = true;
   })();
@@ -857,6 +896,7 @@
     if (t === 'tv') t = 'tvset';
     if (!$('t-' + t)) t = 'today';
     tab = t; try { localStorage.setItem('den.tab2', t); } catch (e) {}
+    document.body.dataset.tab = t;
     const top = TAB_OF[t] || 'settings';
     document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === top ? 'true' : 'false'));
     document.querySelectorAll('section[data-tab]').forEach((s) => { s.hidden = s.id !== 't-' + t; });
@@ -871,6 +911,9 @@
   document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) showTab(g.dataset.go); });
   $('askBar').addEventListener('click', () => showTab('jarvis'));
   document.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => { $('askBox').value = b.dataset.ask; showTab('jarvis'); ask(); }));
+
+  // A short buzz on the remote's buttons, where the phone has one.
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-rc], .quick button, #tpad') && navigator.vibrate) { try { navigator.vibrate(8); } catch (x) {} } });
 
   // ---- Today ----
   async function loadToday() {
@@ -888,6 +931,8 @@
 
   // ---- Settings' summaries ----
   async function loadSettings() {
+    api('/api/assistant').then((r) => { const v = r.json || {}; if (v.ok !== false && 'on' in v) $('setVoice').textContent = (v.name || 'Jarvis') + ' · ' + (v.on === '1' || v.on === true ? 'on' : 'off') + (v.voice ? ' · ' + String(v.voice).replace(/^gemini:/, '') : ''); });
+    api('/api/people').then((r) => { const n = (r.json.people || []).length; if (n) $('setPeople').textContent = n + (n === 1 ? ' person' : ' people') + ' · ' + ((r.json.people || []).find((x) => x.on) || {}).name + ' watching'; });
     api('/api/costs').then((r) => { const c = r.json; if (c && c.ok) $('setCost').textContent = c.plan === 'paid' ? '₹' + c.month + ' this month' : '₹0 on the free tier · ₹' + c.month + ' if billed'; });
     api('/api/health').then((r) => { const h = r.json; if (h && h.ok) $('setTv').textContent = 'The TV is ' + h.thermal.replace('unknown', 'fine') + ' · ' + h.storageFree + ' GB free'; });
   }

@@ -291,7 +291,9 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   inputs), **Discover** (search, My list, play a link, party mode, what to watch) and **Settings** (grouped: looks,
   Home, Jarvis, automations, people, family, this TV, remote buttons, keys and costs). An **Ask Jarvis** bar sits above
   the tabs everywhere and opens Jarvis as a conversation, with the answers, sign-in codes and links in it. Every card
-  of the old app is still there: the page moves each to its new place when it starts.
+  of the old app is still there: the page moves each to its new place when it starts. Every page inside Settings has
+  one header line (a round back button and its title), cards open with a chevron, switches instead of check boxes,
+  quieter hints, selects that fit, a buzz on the remote's buttons, and a coral bar when the TV can't be reached.
 - **Gemini costs** (`GeminiUse`; phone: TV → Gemini costs; a Home widget, "Gemini costs"): every Gemini answer's
   tokens priced at Google's rates for its model (Flash-Lite, Flash, Pro, speech, images), searches past 1,500 a day,
   and Google Cloud's voices past a million characters a month; today, this month and the last two weeks, in rupees
