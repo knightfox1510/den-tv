@@ -56,7 +56,7 @@ final class Api {
     private static final Set<String> PATHS = new HashSet<>(Arrays.asList("/api/remote", "/api/apps", "/api/app", "/api/launch",
             "/api/inputs", "/api/input", "/api/watchnow", "/api/override", "/api/photos", "/api/tv", "/api/speedtest", "/api/clean",
             "/api/timers", "/api/screentime", "/api/rules", "/api/phones", "/api/people", "/api/characters", "/api/hike", "/api/live", "/api/moment", "/api/mine", "/api/order", "/api/nowplaying", "/api/describe", "/api/fav", "/api/surprise", "/api/keep", "/api/update", "/api/homesetup", "/api/speedup", "/api/lookart", "/api/widgets", "/api/symbols", "/api/places", "/api/teams", "/api/keys", "/api/buttons", "/api/search", "/api/voice", "/api/ask", "/api/assistant", "/api/mic", "/api/watchlist", "/api/screen", "/api/routines", "/api/family", "/api/smartvol", "/api/week",
-            "/api/cast", "/api/party", "/api/inbox", "/api/habits", "/api/health", "/api/costs"));
+            "/api/cast", "/api/party", "/api/inbox", "/api/habits", "/api/health", "/api/costs", "/api/brief"));
 
     private final Context ctx;
     private final PhoneServer server;
@@ -128,6 +128,7 @@ final class Api {
             case "/api/inbox": return new JSONObject().put("ok", true).put("items", More.inbox(ctx, in.optBoolean("clear")));
             case "/api/habits": { if (in.has("on")) Habits.set(ctx, in.optBoolean("on")); return new JSONObject().put("ok", true).put("on", Habits.on(ctx)); }
             case "/api/health": return More.health(ctx).put("ok", true);
+            case "/api/brief": return Brief.make(ctx, System.currentTimeMillis()).put("ok", true);   // the phone's Today: tonight at a glance
             case "/api/costs": { if (in.length() > 0) GeminiUse.set(in); return GeminiUse.costs().put("ok", true); }
             case "/api/screen": {   // GET: the switches; {check: true}: what Jarvis can get from the app in front; {read, pictures}: the switches
                 if (in.optBoolean("check")) return Screen.check(ctx).put("settings", Screen.settings(ctx));

@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08080b">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <title>den-tv</title>
 <style>
-  :root { --bg: #08080b; --card: #15151c; --card2: #0d0d12; --line: #2a2a34; --text: #f2f2f6; --dim: #a09dac; --acc: #ff4d6d; --ok: #3ddc84; }
+  :root { --bg: #0b0b0c; --card: #17171a; --card2: #1f1f22; --line: #2a2a2e; --text: #f3f3f4; --dim: #a3a3ab; --acc: #eceae4; --ink: #111112; --alert: #ff7a59; --ok: #7ff0b8; --accent: #eceae4; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 600px; margin: 0 auto; padding: 16px 16px 96px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 600px; margin: 0 auto; padding: 16px 16px 170px; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 24px; margin: 4px 0 2px; } h1 b { color: var(--acc); }
+  h1 { font-size: 26px; font-weight: 600; margin: 4px 0 2px; letter-spacing: -0.01em; } h1 b { color: var(--alert); }
   h2 { font-size: 17px; margin: 24px 0 10px; }
   p { color: var(--dim); margin: 0 0 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-bottom: 12px; }
   .approw { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .approw .chips { grid-column: 1 / -1; }
   .approw .chip { margin: 0; }
@@ -25,13 +27,15 @@
   .np .what b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np .what small { color: var(--dim); }
   .np button { flex: none; width: auto; margin: 0; padding: 10px 16px; }
-  .np button[aria-pressed="true"] { background: var(--accent, #ff4d6d); color: #111; }
+  .np button[aria-pressed="true"] { background: var(--acc); color: var(--ink); }
   .vol { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 12px; overflow: hidden; }
-  .vol i { display: block; height: 100%; background: var(--accent, #ff4d6d); width: 0; transition: width .3s; }
+  .vol i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .3s; }
   input[type=text], input[type=password], input[type=url], input[type=search], input[type=time], input[type=number], input:not([type]), textarea, select {
-    width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: inherit; }
+    width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: inherit; min-height: 44px; }
   input.code { font-size: 32px; letter-spacing: .4em; text-align: center; }
-  button { appearance: none; border: 0; border-radius: 10px; background: var(--acc); color: #fff; font: 600 16px/1 inherit; padding: 13px 16px; margin-top: 10px; width: 100%; cursor: pointer; }
+  button { appearance: none; border: 0; border-radius: 14px; background: var(--acc); color: var(--ink); font: 600 16px/1 inherit; font-family: inherit; padding: 13px 16px; margin-top: 10px; width: 100%; min-height: 44px; cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  a { color: var(--acc); }
   button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
   button:disabled { opacity: .5; }
   .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -42,25 +46,58 @@
   .look.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { width: auto; margin: 0; padding: 9px 13px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--text); font-weight: 500; font-size: 15px; }
-  .chip[aria-pressed=true] { border-color: var(--acc); background: rgba(255,77,109,.16); }
+  .chip[aria-pressed=true] { border-color: var(--acc); background: rgba(236,234,228,.14); }
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
   .toggle:first-child { border-top: 0; padding-top: 2px; }
   .toggle span small { display: block; color: var(--dim); font-size: 13px; }
   .toggle input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--acc); flex: none; }
   .msg { min-height: 1.4em; color: var(--dim); margin-top: 8px; font-size: 14px; }
-  .msg.bad { color: #ff7a7a; }
+  .msg.bad { color: var(--alert); }
   .steps { color: var(--dim); font-size: 14px; margin-bottom: 6px; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row > * { flex: 1; }
   [hidden] { display: none !important; }
   label { display: block; font-weight: 600; margin: 12px 0 6px; }
   /* tabs */
-  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(13,13,18,.96); border-top: 1px solid var(--line);
-        padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); backdrop-filter: blur(10px); z-index: 5; }
-  nav button { flex: 1; margin: 0; background: none; color: var(--dim); font: 500 12px/1.2 inherit; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  nav button svg { width: 22px; height: 22px; }
-  nav button[aria-selected=true] { color: var(--text); }
-  nav button[aria-selected=true] svg { color: var(--acc); }
+  nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; }
+  nav#tabs > * { pointer-events: auto; }
+  .tabbar { display: flex; background: rgba(15,15,17,.97); border-top: 1px solid #212124; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); backdrop-filter: blur(10px); }
+  .tabbar button { flex: 1; margin: 0; min-height: 56px; background: none; color: #8e8e97; font: 500 12px/1.2 inherit; font-family: inherit; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .tabbar button svg { width: 24px; height: 24px; }
+  .tabbar button[aria-selected=true] { color: var(--acc); font-weight: 700; }
+  .askbar { display: flex; align-items: center; gap: 10px; max-width: 576px; margin: 0 auto 10px; width: calc(100% - 24px); height: 56px; border-radius: 28px; background: #1c1c1f; border: 1px solid #34343a;
+            padding: 0 6px 0 18px; box-shadow: 0 12px 30px rgba(0,0,0,.6); color: var(--dim); font: 400 15px/1.2 inherit; font-family: inherit; text-align: left; }
+  .askbar .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--acc); box-shadow: 0 0 12px var(--acc); flex: none; }
+  .askbar .say { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .askbar .mic { width: 44px; height: 44px; border-radius: 22px; background: var(--acc); color: var(--ink); display: flex; align-items: center; justify-content: center; flex: none; }
+  /* Today, Settings lists, Jarvis */
+  .hello small { color: var(--dim); font-size: 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .tile { background: var(--card); border-radius: 18px; padding: 12px; min-width: 0; }
+  .tile small { display: block; color: var(--dim); font-size: 12px; text-transform: none; }
+  .tile b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow-wrap: anywhere; }
+  .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .quick button { margin: 0; height: 80px; border-radius: 18px; background: var(--card); color: var(--text); font: 500 12px/1.2 inherit; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 4px; }
+  .quick button i { font-style: normal; width: 34px; height: 34px; border-radius: 17px; background: var(--card2); color: var(--acc); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .group { margin-bottom: 16px; }
+  .group > small { display: block; color: var(--dim); font-size: 13px; margin: 0 0 6px 4px; }
+  .rows { background: var(--card); border-radius: 18px; overflow: hidden; }
+  .rows button { margin: 0; width: 100%; min-height: 58px; border-radius: 0; background: none; color: var(--text); font: 400 15px/1.3 inherit; font-family: inherit; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; border-top: 1px solid #212124; }
+  .rows button:first-child { border-top: 0; }
+  .rows button i { font-style: normal; width: 34px; height: 34px; border-radius: 10px; background: var(--card2); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
+  .rows button span { flex: 1; min-width: 0; } .rows button span small { display: block; color: var(--dim); font-size: 13px; }
+  .rows button::after { content: "›"; color: #6e6e77; font-size: 22px; }
+  .back { width: auto; margin: 0 0 8px; padding: 0 14px 0 8px; background: var(--card); color: var(--text); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .log { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+  .me { align-self: flex-end; max-width: 80%; background: #2c2c31; border-radius: 18px 18px 4px 18px; padding: 10px 14px; }
+  .jv { align-self: flex-start; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 18px 4px; padding: 12px 14px; }
+  .jv.bad { border-color: rgba(255,122,89,.5); }
+  #hello { display: none; }
+  #askCard { background: none; border: 0; padding: 0; }
+  #askHint { display: none; }
+  #askChips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  #askChips .chip { flex: none; }
+  .jv .code { font-size: 26px; font-weight: 700; letter-spacing: .14em; display: block; margin: 6px 0; }
   /* accordions */
   details.card { padding: 0; }
   details.card > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -80,7 +117,7 @@
   .dpad button { margin: 0; padding: 0; background: none; border: 0; color: var(--text); font-size: 22px; border-radius: 50%; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   .dpad button:active { background: rgba(255,255,255,.08); }
   .dpad .u { grid-area: 1 / 2; } .dpad .l { grid-area: 2 / 1; } .dpad .r { grid-area: 2 / 3; } .dpad .d { grid-area: 3 / 2; }
-  .dpad .c { grid-area: 2 / 2; margin: 6px; background: var(--acc); color: #111; font-weight: 700; font-size: 17px; box-shadow: 0 0 0 6px rgba(0,0,0,.25); }
+  .dpad .c { grid-area: 2 / 2; margin: 6px; background: var(--card2); color: var(--text); border: 2px solid var(--acc); font-weight: 700; font-size: 17px; box-shadow: 0 0 0 6px rgba(0,0,0,.25); }
   .dpad .c:active { filter: brightness(1.15); }
   .rk { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .rk div { flex: 1; min-width: 0; } .rk b { display: block; } .rk small { color: var(--dim); }
@@ -88,12 +125,12 @@
   .app { margin: 0; padding: 0; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; color: var(--text); font: 500 12px/1.2 inherit; }
   .app img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #1c1c22; }
   .app span { display: block; padding: 6px 6px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .banner { background: rgba(255,210,100,.1); border: 1px solid rgba(255,210,100,.35); color: #ffd98a; border-radius: 12px; padding: 12px; font-size: 14px; margin-bottom: 12px; }
+  .banner { background: rgba(255,122,89,.1); border: 1px solid rgba(255,122,89,.4); color: #ffb7a3; border-radius: 12px; padding: 12px; font-size: 14px; margin-bottom: 12px; }
   .meter { height: 8px; background: #22222b; border-radius: 4px; overflow: hidden; margin: 6px 0; }
   .meter i { display: block; height: 100%; background: var(--acc); border-radius: 4px; }
   .bars { display: grid; gap: 8px; }
   .bars div { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: center; font-size: 14px; }
-  .bars div i { display: block; height: 8px; border-radius: 4px; background: #ffd36e; }
+  .bars div i { display: block; height: 8px; border-radius: 4px; background: var(--acc); }
   .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 8px 0; }
   .stat b { display: block; font-size: 22px; } .stat span { color: var(--dim); font-size: 12px; }
   .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -108,7 +145,7 @@
 </head>
 <body>
 <main>
-  <header><h1>den<b>·</b>tv</h1><span class="steps" id="hello"></span></header>
+  <header><h1 style="font-size:20px">den<b>·</b>tv</h1><span class="steps" id="hello"></span></header>
   <p id="sub">Your TV, from your phone.</p>
 
   <section id="pair" hidden>
@@ -544,15 +581,79 @@
     </div></details>
     <p id="ver" style="font-size:13px"></p>
   </section>
+
+  <!-- ===== Today ===== -->
+  <section id="t-today" data-tab hidden>
+    <div class="hello"><small id="todayDate"></small><h1 id="todayHi" style="margin:2px 0 14px">Hello</h1></div>
+    <div id="todayNow"></div>
+    <h2 style="margin-top:18px">Tonight</h2>
+    <div class="tiles" id="tonight"><div class="tile"><small>Loading</small><b>…</b></div></div>
+    <h2>Quick</h2>
+    <div class="quick">
+      <button type="button" data-ask="movie night"><i>MN</i>Movie night</button>
+      <button type="button" id="qSleep"><i>30</i>Sleep 30</button>
+      <button type="button" data-ask="party mode"><i>P</i>Party</button>
+      <button type="button" data-ask="how's the tv doing"><i>TV</i>TV health</button>
+    </div>
+    <div id="quickMsg" class="msg" role="status"></div>
+    <div id="todayMore"></div>
+  </section>
+
+  <!-- ===== Jarvis (from the Ask bar) ===== -->
+  <section id="t-jarvis" data-tab hidden>
+    <button type="button" class="back" data-go="today">‹ Back</button>
+    <h1>Jarvis</h1>
+    <p id="jvState">Type, or tap the box and use your keyboard's mic. Jarvis answers here, and out loud on the TV unless it's muted. Hindi works too.</p>
+    <div class="log" id="askLog" aria-live="polite"></div>
+    <div id="jarvisBody"></div>
+  </section>
+
+  <!-- ===== Discover ===== -->
+  <section id="t-discover" data-tab hidden>
+    <h1 style="margin-bottom:12px">Discover</h1>
+    <div id="discoverBody"></div>
+    <button type="button" data-ask="what should i watch" style="margin-bottom:12px">What should I watch tonight?</button>
+  </section>
+
+  <!-- ===== Settings ===== -->
+  <section id="t-settings" data-tab hidden>
+    <h1 style="margin-bottom:12px">Settings</h1>
+    <div class="group"><small>Home and looks</small><div class="rows">
+      <button type="button" data-go="looks"><i>L</i><span>Looks<small>Pick, make or describe a look</small></span></button>
+      <button type="button" data-go="tweak"><i>H</i><span>Home, screensaver and widgets<small>This look's parts, motion, apps on Home</small></span></button>
+    </div></div>
+    <div class="group"><small>Jarvis</small><div class="rows">
+      <button type="button" data-go="jarvisset"><i>V</i><span>Voice, brief and the screen<small id="setVoice">Its name, voice, brief, routines</small></span></button>
+      <button type="button" data-go="auto"><i>A</i><span>Automations<small>Rules for times and apps</small></span></button>
+    </div></div>
+    <div class="group"><small>People and family</small><div class="rows">
+      <button type="button" data-go="people"><i>P</i><span>Who watches<small>People, guests, the private profile</small></span></button>
+      <button type="button" data-go="family"><i>F</i><span>Family-safe and screen time<small>Children, kids timer, this week</small></span></button>
+    </div></div>
+    <div class="group"><small>This TV</small><div class="rows">
+      <button type="button" data-go="tvset"><i>TV</i><span>Health, sound and updates<small id="setTv">Wi-Fi, memory, quiet hours, speed up</small></span></button>
+      <button type="button" data-go="remoteset"><i>R</i><span>Remote buttons and voice check<small>The remote's app buttons</small></span></button>
+    </div></div>
+    <div class="group"><small>Keys and phones</small><div class="rows">
+      <button type="button" data-go="keys"><i>G</i><span>Gemini, keys and costs<small id="setCost">Live data, Gemini, what it costs</small></span></button>
+    </div></div>
+  </section>
+  <section id="t-jarvisset" data-tab hidden><button type="button" class="back" data-go="settings">‹ Settings</button><h1 style="margin-bottom:12px">Jarvis</h1></section>
+  <section id="t-family" data-tab hidden><button type="button" class="back" data-go="settings">‹ Settings</button><h1 style="margin-bottom:12px">Family</h1></section>
+  <section id="t-tvset" data-tab hidden><button type="button" class="back" data-go="settings">‹ Settings</button><h1 style="margin-bottom:12px">This TV</h1></section>
+  <section id="t-remoteset" data-tab hidden><button type="button" class="back" data-go="settings">‹ Settings</button><h1 style="margin-bottom:12px">Remote</h1></section>
+  <section id="t-keys" data-tab hidden><button type="button" class="back" data-go="settings">‹ Settings</button><h1 style="margin-bottom:12px">Keys and phones</h1></section>
 </main>
 
-<nav id="tabs" role="tablist" hidden>
-  <button role="tab" data-tab="looks" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="8" height="7" rx="2"/><rect x="13" y="4" width="8" height="7" rx="2"/><rect x="3" y="13" width="8" height="7" rx="2"/><rect x="13" y="13" width="8" height="7" rx="2"/></svg>Looks</button>
-  <button role="tab" data-tab="tweak" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tweak</button>
-  <button role="tab" data-tab="auto" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Auto</button>
-  <button role="tab" data-tab="people" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 4.9"/></svg>People</button>
-  <button role="tab" data-tab="remote" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.2"/><path d="M10 14h4M10 17h4"/></svg>Remote</button>
-  <button role="tab" data-tab="tv" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>TV</button>
+<nav id="tabs" hidden aria-label="den-tv">
+  <button type="button" class="askbar" id="askBar"><span class="dot" aria-hidden="true"></span><span class="say">Ask Jarvis: “what should I watch?”</span>
+    <span class="mic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></button>
+  <div class="tabbar" role="tablist">
+    <button role="tab" data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</button>
+    <button role="tab" data-tab="remote" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2.2"/><path d="M10 14h4M10 17h4"/></svg>Remote</button>
+    <button role="tab" data-tab="discover" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</button>
+    <button role="tab" data-tab="settings" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+  </div>
 </nav>
 
 <script>
@@ -721,19 +822,75 @@
   $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pairBtn').click(); });
   function guessName() { const u = navigator.userAgent; const m = u.match(/;\s*([^;)]+?)\s+Build\//); return m ? m[1] : /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : 'A phone'; }
 
-  // ---- tabs ----
-  let tab = 'looks';
-  try { tab = localStorage.getItem('den.tab') || 'looks'; } catch (e) {}
+  // ---- tabs: Today, Remote, Discover, Settings (and the pages Settings opens) ----
+  // The cards stay as they were written; at start they move to where the redesign puts them.
+  const card = (title) => [...document.querySelectorAll('details.card')].find((d) => { const b = d.querySelector(':scope > summary b'); return b && b.textContent.trim() === title; });
+  const h2 = (title) => [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === title);
+  function put(target, ...nodes) { const t = $(target); nodes.forEach((n) => { if (n) t.appendChild(n); }); }
+  /** Moves a heading and everything after it up to (not including) the stop node. */
+  function putRun(target, from, stop) { const t = $(target); let n = from; while (n && n !== stop) { const next = n.nextSibling; t.appendChild(n); n = next; } }
+  (function arrange() {
+    const vs = h2('Search by voice'), sleep = h2('Sleep timer');
+    put('todayNow', $('npCard'));
+    putRun('discoverBody', vs, sleep);
+    put('discoverBody', $('wlCard'), card('Play a link on the TV'), $('partyCard'));
+    if ($('wlCard')) $('wlCard').open = true;
+    put('todayMore', $('watchHead'), $('watch'), h2('Apps'), $('apps'), $('weekCard'));
+    put('jarvisBody', $('askCard'), $('inboxCard'));
+    put('t-jarvisset', $('vaCard'), $('routCard'));
+    if ($('vaCard')) $('vaCard').open = true;
+    put('t-remoteset', $('rkCard'), $('vcCard'));
+    put('t-family', $('famCard'), card('Kids timer'), card('Screen time'));
+    put('t-keys', $('liveCard'), $('costCard'), card('Paired phones'));
+    put('t-tvset', card('Wi-Fi and network'), card('Memory'), card('Storage'), card('Quiet hours'), card('Smart volume'), card('Speed up'), card('Updates'), card('Home screen'));
+    [...document.querySelectorAll('#t-tv > *')].forEach((n) => $('t-tvset').appendChild(n));   // anything else the TV tab had
+    for (const id of ['t-looks', 't-tweak', 't-auto', 't-people']) {   // Settings' own pages: a way back
+      const sec = $(id), b = el('button', 'back', '‹ Settings'); b.type = 'button'; b.dataset.go = 'settings'; sec.insertBefore(b, sec.firstChild);
+    }
+    $('askTitle').hidden = true;
+  })();
+  const TAB_OF = { today: 'today', jarvis: 'today', remote: 'remote', discover: 'discover' };
+  let tab = 'today';
+  try { tab = localStorage.getItem('den.tab2') || 'today'; } catch (e) {}
   const loaded = {};
   function showTab(t) {
-    tab = t; try { localStorage.setItem('den.tab', t); } catch (e) {}
-    document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
+    if (t === 'tv') t = 'tvset';
+    if (!$('t-' + t)) t = 'today';
+    tab = t; try { localStorage.setItem('den.tab2', t); } catch (e) {}
+    const top = TAB_OF[t] || 'settings';
+    document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === top ? 'true' : 'false'));
     document.querySelectorAll('section[data-tab]').forEach((s) => { s.hidden = s.id !== 't-' + t; });
+    $('askBar').hidden = t === 'jarvis';
     window.scrollTo(0, 0);
-    const fn = { looks: loadLooks, tweak: loadTweak, auto: loadAuto, people: loadPeople, remote: loadRemote, tv: loadTv }[t];
+    const fn = { today: () => { loadRemote(); loadToday(); }, remote: loadRemote, discover: () => { loadList(); loadParty(); }, jarvis: () => { loadInbox(); setTimeout(() => $('askBox').focus(), 60); },
+      settings: loadSettings, looks: loadLooks, tweak: loadTweak, auto: loadAuto, people: loadPeople, tvset: loadTv, keys: loadTv, family: () => { loadTv(); loadWeek(); },
+      jarvisset: () => { if ($('vaCard')) vaLoad().then(() => vaVoices()); loadRoutines(); }, remoteset: () => {} }[t];
     if (fn) fn();
   }
-  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) showTab(g.dataset.go); });
+  $('askBar').addEventListener('click', () => showTab('jarvis'));
+  document.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => { $('askBox').value = b.dataset.ask; showTab('jarvis'); ask(); }));
+
+  // ---- Today ----
+  async function loadToday() {
+    const h = new Date().getHours(), name = (S.settings || {}).greeting_name || '';
+    $('todayHi').textContent = (h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + (name ? ', ' + name : '');
+    $('todayDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' });
+    const b = (await api('/api/brief')).json, box = $('tonight'); box.innerHTML = '';
+    const want = ['TODAY', 'NEW EPISODE', 'ON YOUR LIST', 'AIR QUALITY', 'WEATHER', 'COMING UP', 'COUNTDOWN', 'MARKETS'];
+    const items = (b.items || []).slice().sort((x, y) => want.indexOf(x.label) - want.indexOf(y.label)).slice(0, 3);
+    const nice = { 'AIR QUALITY': 'Air', 'NEW EPISODE': 'New episode', 'ON YOUR LIST': 'Your list', 'COMING UP': 'Coming up', TODAY: 'Today', WEATHER: 'Weather', MARKETS: 'Markets', COUNTDOWN: 'Countdown' };
+    items.forEach((x) => { const t = el('div', 'tile'); t.appendChild(el('small', null, nice[x.label] || x.label)); t.appendChild(el('b', null, x.text.replace(/\s{2,}/g, ' ').slice(0, 70))); box.appendChild(t); });
+    if (!items.length) { const t = el('div', 'tile'); t.style.gridColumn = '1 / -1'; t.appendChild(el('small', null, 'Nothing yet')); t.appendChild(el('b', null, 'Add teams, shows and widgets in Settings for tonight at a glance.')); box.appendChild(t); }
+  }
+  $('qSleep').addEventListener('click', async () => { const r = await api('/api/timers', { sleepIn: 30 }); say($('quickMsg'), r.json.ok === false ? 'Couldn\'t set it.' : 'The TV sleeps in 30 minutes.'); });
+
+  // ---- Settings' summaries ----
+  async function loadSettings() {
+    api('/api/costs').then((r) => { const c = r.json; if (c && c.ok) $('setCost').textContent = c.plan === 'paid' ? '₹' + c.month + ' this month' : '₹0 on the free tier · ₹' + c.month + ' if billed'; });
+    api('/api/health').then((r) => { const h = r.json; if (h && h.ok) $('setTv').textContent = 'The TV is ' + h.thermal.replace('unknown', 'fine') + ' · ' + h.storageFree + ' GB free'; });
+  }
 
   // ---- Looks ----
   let cat = 'All';
@@ -1276,16 +1433,23 @@
   async function ask() {
     const text = $('askBox').value.trim();
     if (!text) { say($('askMsg'), 'Say or type something first.', true); $('askBox').focus(); return; }
+    const me = el('div', 'me', text); $('askLog').appendChild(me); me.scrollIntoView({ block: 'nearest' });
     say($('askMsg'), 'Asking…');
     const slow = setTimeout(() => say($('askMsg'), 'Asking Gemini…'), 1200);
     const r = (await api('/api/ask', { text })).json;
     clearTimeout(slow);
-    if (!r.ok) { say($('askMsg'), r.error || 'Couldn\'t do that.', true); return; }
+    if (!r.ok) { say($('askMsg'), r.error || 'Couldn\'t do that.', true); const jb = el('div', 'jv bad', r.error || 'Couldn\'t do that.'); $('askLog').appendChild(jb); return; }
     const bad = (r.did || []).filter((d) => (d.result || '').startsWith('no:'));
     say($('askMsg'), r.said ? '“' + r.said + '”' : bad.length ? bad[0].result.slice(3) : 'Done.', !!bad.length && !r.said);
     if (r.code || r.link) {   // a sign-in code read off the TV: the code, and the link to open on this phone
       const m = $('askMsg'); if (r.code) { const c = el('p', null, 'Code: '); const b = el('b', null, r.code); b.style.cssText = 'font-size:22px;letter-spacing:.12em'; c.appendChild(b); m.appendChild(c); }
       if (r.link) { const a = el('a', null, 'Open ' + r.link.replace(/^https?:\/\//, '')); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }
+    }
+    {   // the answer as a reply in the conversation, with any sign-in code and its link
+      const jv = el('div', 'jv' + (bad.length && !r.said ? ' bad' : ''), r.said || (bad.length ? bad[0].result.slice(3) : 'Done.'));
+      if (r.code) jv.appendChild(el('span', 'code', r.code));
+      if (r.link) { const a = el('a', null, 'Open ' + r.link.replace(/^https?:\/\//, '')); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; jv.appendChild(a); }
+      $('askLog').appendChild(jv); jv.scrollIntoView({ block: 'nearest' }); say($('askMsg'), '');
     }
     $('askBox').value = '';
     loadInbox();

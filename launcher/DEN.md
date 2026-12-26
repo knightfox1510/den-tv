@@ -285,6 +285,13 @@ launcher (forked unchanged in the first commit, MIT) with den-tv's looks on top.
   said, and shown on the phone with the link to open; a picture to Gemini when the app hides it and pictures are on).
 - **Jarvis respects mute**: with the TV muted (or at volume 0), Jarvis never unmutes it. Its lines show on Home as a
   caption ("🔇 …") instead, and a reply shows on the phone that asked; only the phone's "Hear it" test plays.
+- **The phone app, redesigned** (`assets/phone.html`): a dark graphite look with a soft off-white accent (coral for
+  alerts, green for status), in Outfit. Four tabs: **Today** (what's on the TV with play and volume, tonight's match,
+  air and weather from the brief, quick actions, apps), **Remote** (arrows or touchpad, keys, sleep timer, typing,
+  inputs), **Discover** (search, My list, play a link, party mode, what to watch) and **Settings** (grouped: looks,
+  Home, Jarvis, automations, people, family, this TV, remote buttons, keys and costs). An **Ask Jarvis** bar sits above
+  the tabs everywhere and opens Jarvis as a conversation, with the answers, sign-in codes and links in it. Every card
+  of the old app is still there: the page moves each to its new place when it starts.
 - **Gemini costs** (`GeminiUse`; phone: TV → Gemini costs; a Home widget, "Gemini costs"): every Gemini answer's
   tokens priced at Google's rates for its model (Flash-Lite, Flash, Pro, speech, images), searches past 1,500 a day,
   and Google Cloud's voices past a million characters a month; today, this month and the last two weeks, in rupees
